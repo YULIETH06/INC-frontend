@@ -233,8 +233,8 @@ const candidateCompetencyValidationSchema =
         result: Yup.string()
             .oneOf(
                 [
-                    "Destacada",
-                    "Por destacar",
+                    "Detectada",
+                    "Por desarrollar",
                 ],
                 "Campo obligatorio."
             )
