@@ -15,7 +15,7 @@ La idea principal de esta organización es que cada carpeta tenga una función c
 public/
 │
 ├── assets/
-│
+│|
 src/
 │
 ├── api/
@@ -2463,7 +2463,7 @@ Los archivos ubicados en `utils/users/` contienen funciones específicas relacio
 | Archivo             | Descripción                                                                                                | Uso dentro del proyecto                                                                                                    |
 | ------------------- | ---------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------- |
 | `userRoleUtils.tsx` | Contiene funciones auxiliares relacionadas con la representación visual y textual de los roles de usuario. | Se utiliza en listas, tablas, tarjetas y componentes donde se necesita mostrar el color, ícono o nombre legible de un rol. |
-| `userStatusUtils.ts` | Contiene funciones auxiliares relacionadas con la representación visual y textual del estado del usuario (activo o desactivado). | Se utiliza en `AdminUsers.tsx` para mostrar el chip de la columna "Estado" y las opciones del filtro por estado. |
+| `userStatusUtils.ts` | Contiene funciones auxiliares relacionadas con la representación visual y textual del estado del usuario (activo o desactivado). | Se utiliza en `AdminUsers.tsx` para mostrar el chip de la columna "Estado" y las opciones del filtro por estado. | 
 
 ---
 
@@ -2698,6 +2698,8 @@ createPersonnelRequisitionSchema()
 Este archivo contiene las reglas de validación utilizadas para registrar y actualizar candidatos, así como para validar los motivos relacionados con el cierre tardío y la reapertura del cargue.
 
 ```txt
+candidateIdentificationTypeIdSchema
+candidateIdentificationNumberSchema
 createPersonnelRequisitionCandidateSchema()
 updatePersonnelRequisitionCandidateSchema()
 closePersonnelRequisitionCandidatesSchema()
@@ -2706,12 +2708,12 @@ reopenPersonnelRequisitionCandidatesSchema()
 
 | Esquema | Descripción | Uso dentro del proyecto |
 | ------- | ----------- | ----------------------- |
+| `candidateIdentificationTypeIdSchema` | Esquema interno que valida el tipo de identificación del candidato. Es opcional, pero se vuelve obligatorio cuando se indica el número de identificación, con el mensaje "Campo obligatorio si indicas el número.". | Se utiliza dentro de `createPersonnelRequisitionCandidateSchema()` y `updatePersonnelRequisitionCandidateSchema()`, para que la regla se mantenga en un solo lugar. |
+| `candidateIdentificationNumberSchema` | Esquema interno que valida el número de identificación del candidato. Es opcional, pero se vuelve obligatorio cuando se indica el tipo, con el mensaje "Campo obligatorio si indicas el tipo.". Cuando tiene valor, solo admite dígitos y máximo 50 caracteres; usa `excludeEmptyString: true` para que la regla de solo dígitos no se aplique cuando el campo está vacío. | Se utiliza dentro de `createPersonnelRequisitionCandidateSchema()` y `updatePersonnelRequisitionCandidateSchema()`, para que la regla se mantenga en un solo lugar. |
 | `createPersonnelRequisitionCandidateSchema()` | Valida que la identificación sea opcional pero en pareja: si se indica el tipo, el número es obligatorio y viceversa. Cuando hay número, debe contener solo dígitos y no superar 50 caracteres. También valida que el nombre sea obligatorio, contenga solo letras y tenga entre 3 y 150 caracteres, que la observación no supere 500 caracteres y que la hoja de vida sea obligatoria, corresponda a PDF, DOC o DOCX y no supere 5 MB. | Se utiliza al registrar un candidato desde `usePersonnelRequisitionCandidates.ts`. |
 | `updatePersonnelRequisitionCandidateSchema()` | Aplica las mismas reglas para identificación, nombre y observación. La hoja de vida es opcional para permitir conservar el documento actual cuando solo se modifican los demás datos. | Se utiliza al actualizar un candidato desde `usePersonnelRequisitionCandidates.ts`. |
 | `closePersonnelRequisitionCandidatesSchema()` | Valida `lateReason` cuando se envía: debe tener mínimo 3 y máximo 500 caracteres. El campo no se hace obligatorio de forma general, porque solo debe exigirse cuando el hook detecta que el primer cierre está fuera de `candidateSubmissionDeadlineAt`. | Se utiliza al cerrar el cargue de candidatos. |
 | `reopenPersonnelRequisitionCandidatesSchema()` | Valida que `reason` sea obligatorio en toda reapertura y tenga entre 3 y 500 caracteres. | Se utiliza antes de reabrir el cargue. |
-
-Las reglas de identificación están en dos esquemas internos compartidos, `candidateIdentificationTypeIdSchema` y `candidateIdentificationNumberSchema`, que usan tanto el esquema de creación como el de actualización. Así la regla de "los dos o ninguno" se mantiene en un solo lugar. El número usa `excludeEmptyString: true` para que la regla de solo dígitos no se aplique cuando el campo está vacío.
 
 ---
 

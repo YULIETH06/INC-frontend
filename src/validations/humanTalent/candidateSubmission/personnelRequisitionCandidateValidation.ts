@@ -40,7 +40,7 @@ const candidateIdentificationTypeIdSchema = Yup.string()
     .trim()
     .test(
         "requiredWithNumber",
-        "Campo obligatorio si indicas el número.",
+        "Campo obligatorio si indicas el número de documento de indentidad.",
         function (value) {
             const identificationNumber =
                 this.parent.identificationNumber?.trim();
@@ -60,7 +60,7 @@ const candidateIdentificationNumberSchema = Yup.string()
     })
     .test(
         "requiredWithType",
-        "Campo obligatorio si indicas el tipo.",
+        "Campo obligatorio si indicas el tipo de documento de identidad.",
         function (value) {
             const identificationTypeId =
                 this.parent.identificationTypeId;

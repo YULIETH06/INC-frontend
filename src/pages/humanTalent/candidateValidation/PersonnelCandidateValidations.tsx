@@ -113,7 +113,6 @@ const PersonnelCandidateValidations = () => {
 
             return candidates.filter(
                 (candidate) => {
-                    // La identificación es opcional: sin tipo, se busca sobre texto vacío.
                     const identificationType =
                         candidate.identificationType?.code ||
                         candidate.identificationType?.name ||

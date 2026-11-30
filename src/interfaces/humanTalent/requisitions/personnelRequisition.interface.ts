@@ -80,7 +80,6 @@ export interface PersonnelRequisitionCandidate {
     id: number;
     requisitionId: number;
 
-    // Opcionales: null cuando la hoja de vida no trae la identificación.
     identificationTypeId: number | null;
     identificationType: IdentificationType | null;
     identificationNumber: string | null;
