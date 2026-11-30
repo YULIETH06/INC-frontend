@@ -138,6 +138,7 @@ components/
 │   ├── InfoItem.tsx
 │   ├── InfoTooltip.tsx
 │   ├── IconActionButton.tsx
+│   ├── InfiniteScrollFooter.tsx
 │   ├── inputs/
 │   │   ├── ClearableSelect.tsx
 │   │   ├── DateInput.tsx
@@ -256,6 +257,7 @@ Estos componentes no pertenecen exclusivamente a un módulo, por lo tanto, puede
 | `InfoItem.tsx`            | Componente reutilizable para mostrar un dato compuesto por una etiqueta y un valor. Solo se renderiza cuando el valor contiene información y admite texto, componentes, íconos, enlaces o cualquier otro elemento de React.                                                                                                                                                                                                                                                                                                                                                | Puede utilizarse en páginas de detalle de requisiciones, usuarios, préstamos, PQR, reportes y otros módulos que necesiten presentar información en formato etiqueta-valor.                             |
 | `InfoTooltip.tsx`         | Componente reutilizable para mostrar información adicional dentro de un panel flotante. Utiliza un botón con ícono informativo y permite configurar título, contenido, posición, alineación, tamaño y etiqueta accesible. Se abre mediante clic o teclado y se cierra al hacer clic afuera, presionar Escape o volver a seleccionar el botón.                                                                                                                                                                                                                              | Puede utilizarse para mostrar motivos de rechazo, explicaciones de campos, ayudas contextuales, aclaraciones, instrucciones o información complementaria sin ocupar espacio permanente en la interfaz. |
 | `IconActionButton.tsx`    | Componente reutilizable para representar acciones secundarias o compactas mediante un botón de ícono. Recibe el nombre semántico del ícono, lo obtiene desde `appIcons.ts` y permite mostrar tooltip, estado de carga, estado activo y deshabilitado. | Puede utilizarse para acciones compactas como consultar historiales, visualizar información, actualizar o ejecutar acciones secundarias sin recargar visualmente la interfaz. |
+| `InfiniteScrollFooter.tsx` | Pie de las listas con scroll infinito. Contiene el elemento invisible que observa `useInfiniteScroll` para saber cuándo el usuario llegó al final, muestra `LoadingBox` mientras llega el siguiente bloque y el texto "Mostrando X de Y" o "Se muestran los X registros" cuando ya no quedan más. | Se utiliza en `AdminPqrs.tsx`, `AgentPqrs.tsx` y `MyPqrs.tsx`, y puede reutilizarse en cualquier listado que se cargue por bloques. |
 | `LoadingBox.tsx`          | Componente reutilizable para mostrar un indicador de carga centrado. Permite configurar la altura mínima del contenedor y el tamaño del indicador según el espacio disponible.                                                                                                                                                                                                                                                                                                                                                                                             | Puede utilizarse en tablas, formularios, secciones, vistas de detalle o cualquier módulo que cargue datos.                                                                                             |
 | `ListToolbar.tsx`         | Componente reutilizable para encabezados de listados y tablas. Centraliza la apertura y cierre del buscador, el menú de filtros, la actualización y las acciones adicionales. | Se utiliza en `AdminUsers.tsx`, `AdminPqrs.tsx`, `AgentPqrs.tsx`, `MyPqrs.tsx` y `PersonnelCandidateValidations.tsx`, y puede reutilizarse en futuros listados. |
 | `NotificationBell.tsx`    | Componente reutilizable que muestra la campana de notificaciones, el contador de notificaciones no leídas y el listado de notificaciones del usuario autenticado.                                                                                                                                                                                                                                                                                                                                                                                                          | Se utiliza dentro de `Header.tsx` para mostrar novedades de módulos como PQR y Talento Humano.                                                                                                         |
@@ -780,6 +782,11 @@ hooks/
 ├── audit/
 │   └── useAuditLogs.ts
 │
+├── common/
+│   ├── useDebouncedValue.ts
+│   ├── useInfiniteScroll.ts
+│   └── usePaginatedList.ts
+│
 ├── auth/
 │   ├── useChangePassword.ts
 │   ├── useInactivityLogout.ts
@@ -833,6 +840,23 @@ Separar la lógica de negocio, estado y eventos de los componentes visuales.
 ```
 
 Los hooks permiten que las páginas y componentes se enfoquen principalmente en mostrar la interfaz, mientras que la lógica de consulta, validación, envío de datos y manejo de respuestas queda centralizada en archivos reutilizables.
+
+---
+
+#### Hooks comunes
+
+```txt
+hooks/common/
+├── useDebouncedValue.ts
+├── useInfiniteScroll.ts
+└── usePaginatedList.ts
+```
+
+| Hook | Descripción | Uso dentro del proyecto |
+| ---- | ----------- | ----------------------- |
+| `useDebouncedValue.ts` | Espera a que el usuario termine de escribir antes de buscar. Si pasan 400 ms sin que se escriba otra letra, entrega el texto final. Así el buscador hace una sola consulta al backend en lugar de una por cada letra. | Se utiliza en los buscadores de `AdminPqrs.tsx`, `AgentPqrs.tsx` y `MyPqrs.tsx`. |
+| `useInfiniteScroll.ts` | Vigila el final de la lista. Cuando el usuario baja y el final aparece en pantalla, avisa para que se carguen más registros. No avisa si ya se están cargando registros o si ya no quedan más. Usa `IntersectionObserver`, una herramienta del navegador que detecta cuándo un elemento aparece en pantalla. Devuelve la referencia que se coloca en `InfiniteScrollFooter`. | Se utiliza en `AdminPqrs.tsx`, `AgentPqrs.tsx` y `MyPqrs.tsx`. |
+| `usePaginatedList.ts` | Es el encargado de una lista que se carga por bloques. Guarda los registros que ya se trajeron, el total, si quedan más y desde dónde pedir el siguiente bloque (cursor). Al abrir la pantalla trae el primer bloque; cuando `useInfiniteScroll` avisa, trae el siguiente y lo agrega al final sin repetir registros. Si cambian los filtros (`reloadKey`), empieza otra vez desde el primer bloque. Si llega tarde la respuesta de un filtro anterior, la ignora para no mezclar resultados. `reload()` vuelve a empezar la lista (botón actualizar) y `setItems()` cambia un registro sin volver a traer toda la lista. | No lo usan las páginas directamente, sino los hooks de PQR: `useAdminPqrs.ts`, `useAgentPqrs.ts` y `useMyPqrs.ts`. El agente usa dos: uno para "Disponibles" y otro para "Mis asignadas". |
 
 ---
 
@@ -972,10 +996,10 @@ hooks/pqrs/
 
 | Hook              | Descripción                                                                                                                                                                                           | Uso dentro del proyecto                                   |
 | ----------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------- |
-| `useAdminPqrs.ts` | Maneja la lógica relacionada con la administración de PQR. Controla la consulta de solicitudes, cambio de estados, modificación de prioridad, asignación de agentes y demás acciones administrativas. | Se utiliza en el módulo administrativo de PQR.            |
-| `useAgentPqrs.ts` | Maneja las PQR disponibles y asignadas a los agentes. Permite consultar solicitudes, tomar casos, gestionar la atención y actualizar en tiempo real el contador de mensajes sin revisar.              | Se utiliza en las páginas correspondientes al rol agente. |
+| `useAdminPqrs.ts` | Maneja la lógica relacionada con la administración de PQR. Recibe los filtros de la página y carga las PQR por bloques con `usePaginatedList`. Controla el cambio de estados, modificación de prioridad, asignación de agentes y demás acciones administrativas. | Se utiliza en el módulo administrativo de PQR.            |
+| `useAgentPqrs.ts` | Maneja las PQR disponibles y asignadas a los agentes. Recibe los filtros de la página y carga cada lista por bloques con `usePaginatedList`; expone los datos de la lista de la vista activa. Consulta los totales de las tarjetas con `getAgentPqrsSummary()`. Permite tomar casos, gestionar la atención y actualizar en tiempo real el contador de mensajes sin revisar. | Se utiliza en las páginas correspondientes al rol agente. |
 | `useCreatePqr.ts` | Maneja la lógica del formulario para crear una PQR. Controla los campos, archivo adjunto, validaciones, estado de carga, mensajes de éxito o error y envío de la solicitud al backend.                | Se utiliza en la página `CreatePqr.tsx`.                  |
-| `useMyPqrs.ts`    | Maneja la consulta y presentación de las PQR creadas por el usuario autenticado. Controla estados, detalles, chat, calificación del servicio y contador de mensajes sin revisar.                      | Se utiliza en la página `MyPqrs.tsx`.                     |
+| `useMyPqrs.ts`    | Maneja las PQR creadas por el usuario autenticado. Recibe los filtros de la página, carga las PQR por bloques con `usePaginatedList` y consulta los totales de las tarjetas con `getMyPqrsSummary()`. Controla chat, calificación del servicio y contador de mensajes sin revisar. | Se utiliza en la página `MyPqrs.tsx`.                     |
 | `usePqrChat.ts`   | Maneja la lógica del chat de una PQR. Consulta mensajes, envía textos y archivos adjuntos, escucha nuevos mensajes mediante Socket.IO y marca la conversación como leída cuando el usuario la abre.   | Se utiliza en `PqrChatView.tsx`.                          |
 
 ---
@@ -1235,7 +1259,7 @@ interfaces/pqrs/
 
 | Archivo            | Descripción                                                                                                                                                        | Uso dentro del proyecto                                                                                                                                         |
 | ------------------ | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `pqr.interface.ts` | Define los tipos relacionados con PQR, mensajes del chat, archivos adjuntos, estados, prioridades, tipos de caso, calificación y contador de mensajes sin revisar. | Se utiliza en servicios, hooks, componentes y páginas del módulo PQR para tipar solicitudes, mensajes, adjuntos, respuestas del backend y eventos relacionados. |
+| `pqr.interface.ts` | Define los tipos relacionados con PQR, mensajes del chat, archivos adjuntos, estados, prioridades, tipos de caso, calificación, contador de mensajes sin revisar, filtros de los listados, carga por bloques y resúmenes. | Se utiliza en servicios, hooks, componentes y páginas del módulo PQR para tipar solicitudes, mensajes, adjuntos, respuestas del backend y eventos relacionados. |
 
 ---
 
@@ -1431,7 +1455,7 @@ Las páginas del módulo de PQR se organizan según el tipo de usuario y las acc
 
 | Página | Descripción |
 | ------ | ----------- |
-| `AdminPqrs.tsx` | Muestra las PQR disponibles para administración. Permite consultar solicitudes, modificar estados y prioridades, asignar agentes y ejecutar acciones administrativas. |
+| `AdminPqrs.tsx` | Muestra las PQR disponibles para administración. Permite consultar solicitudes, modificar estados y prioridades, asignar agentes y ejecutar acciones administrativas. La lista se carga por bloques con scroll infinito y la búsqueda y los filtros (estado, prioridad, tipo de caso, agente y fechas) se aplican en el backend. |
 
 ---
 
@@ -1439,7 +1463,7 @@ Las páginas del módulo de PQR se organizan según el tipo de usuario y las acc
 
 | Página | Descripción |
 | ------ | ----------- |
-| `AgentPqrs.tsx` | Muestra las PQR disponibles y asignadas al agente autenticado. Permite tomar solicitudes, gestionar casos y consultar novedades del chat. |
+| `AgentPqrs.tsx` | Muestra las PQR disponibles y asignadas al agente autenticado. Permite tomar solicitudes, gestionar casos y consultar novedades del chat. Cada vista se carga por bloques con scroll infinito y la búsqueda y los filtros (estado, prioridad y tipo de caso) se aplican en el backend. |
 
 ---
 
@@ -1448,7 +1472,7 @@ Las páginas del módulo de PQR se organizan según el tipo de usuario y las acc
 | Página | Descripción |
 | ------ | ----------- |
 | `CreatePqr.tsx` | Muestra el formulario para registrar una nueva PQR, incluyendo tipo de caso, descripción y archivo adjunto cuando corresponde. |
-| `MyPqrs.tsx` | Muestra las PQR creadas por el usuario autenticado. Permite consultar detalles, acceder al chat y realizar la calificación del servicio cuando corresponde. |
+| `MyPqrs.tsx` | Muestra las PQR creadas por el usuario autenticado. Permite consultar detalles, acceder al chat y realizar la calificación del servicio cuando corresponde. La lista se carga por bloques con scroll infinito; el buscador busca por número y descripción, y los filtros son estado y tipo de caso. |
 ---
 
 #### Páginas del módulo de usuarios
@@ -1871,6 +1895,8 @@ services/pqrs/
 ```txt
 createPqr()
 getMyPqrs()
+getMyPqrsSummary()
+getAgentPqrsSummary()
 getAllPqrs()
 updatePqrStatus()
 updatePqrPriority()
@@ -1888,18 +1914,20 @@ ratePqr()
 | Función                                              | Descripción                                                                     |
 | ---------------------------------------------------- | ------------------------------------------------------------------------------- |
 | `createPqr(data)`                                    | Crea una nueva PQR con su tipo de caso, descripción y archivo adjunto opcional. |
-| `getMyPqrs()`                                        | Consulta las PQR creadas por el usuario autenticado.                            |
-| `getAllPqrs()`                                       | Consulta todas las PQR registradas en el sistema.                               |
+| `getMyPqrs(params)`                                  | Consulta un bloque de las PQR creadas por el usuario autenticado. `params` lleva los filtros y el `cursor`. |
+| `getMyPqrsSummary()`                                 | Consulta los totales de las tarjetas de resumen de "Mis PQR".                   |
+| `getAgentPqrsSummary()`                              | Consulta los totales de las tarjetas de resumen del agente.                     |
+| `getAllPqrs(params)`                                 | Consulta un bloque de todas las PQR registradas en el sistema.                  |
 | `updatePqrStatus(id, status)`                        | Actualiza el estado de una PQR mediante su identificador.                       |
 | `updatePqrPriority(id, priority)`                    | Actualiza la prioridad de una PQR mediante su identificador.                    |
 | `getPqrMessages(pqrId)`                              | Consulta el historial de mensajes de una PQR.                                   |
 | `markPqrChatAsRead(pqrId)`                           | Marca como leído el chat de una PQR para el usuario autenticado.                |
 | `sendPqrMessageWithAttachment(pqrId, file, content)` | Envía un mensaje con archivo adjunto y contenido de texto opcional.             |
-| `getAvailablePqrs()`                                 | Consulta las PQR disponibles para ser tomadas por un agente.                    |
+| `getAvailablePqrs(params)`                           | Consulta un bloque de las PQR disponibles para ser tomadas por un agente.       |
 | `takePqr(pqrId)`                                     | Permite que el agente autenticado tome una PQR disponible.                      |
 | `assignPqr(pqrId, agentId)`                          | Permite asignar o reasignar una PQR a un agente.                                |
 | `unassignPqr(pqrId)`                                 | Permite desasignar el agente responsable de una PQR.                            |
-| `getMyAssignedPqrs()`                                | Consulta las PQR asignadas al agente autenticado.                               |
+| `getMyAssignedPqrs(params)`                          | Consulta un bloque de las PQR asignadas al agente autenticado.                  |
 | `ratePqr(pqrId, data)`                               | Registra la calificación de una PQR cerrada.                                    |
 
 ---

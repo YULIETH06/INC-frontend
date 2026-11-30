@@ -8,6 +8,8 @@ import {
 } from "@mui/material";
 
 import type {
+    PqrAgentFilter,
+    PqrListFilters,
     PqrPriority,
     PqrStatus,
 } from "../../../interfaces/pqrs/pqr.interface";
@@ -21,17 +23,22 @@ import {
 } from "../../../hooks/pqrs/usePqrChat";
 
 import {
+    useDebouncedValue,
+} from "../../../hooks/common/useDebouncedValue";
+
+import {
+    useInfiniteScroll,
+} from "../../../hooks/common/useInfiniteScroll";
+
+import {
     useAuth,
 } from "../../../context/AuthContext";
 
 import {
+    pqrCaseTypes,
     pqrPriorityOptions,
     pqrStatusOptions,
 } from "../../../data/pqrOptions";
-
-import {
-    getCaseTypeLabel,
-} from "../../../utils/pqrs/pqrUtils";
 
 import {
     filterStyles,
@@ -45,6 +52,7 @@ import ListToolbar from "../../../components/common/ListToolbar";
 import ClearableSelect from "../../../components/common/inputs/ClearableSelect";
 import ActionButton from "../../../components/common/ActionButton";
 import DateInput from "../../../components/common/inputs/DateInput";
+import InfiniteScrollFooter from "../../../components/common/InfiniteScrollFooter";
 
 import {
     PqrChatView,
@@ -55,34 +63,6 @@ import PqrTicketCard from "../../../components/pqrs/PqrTicketCard";
 // Página administrativa para consultar, cambiar estados,
 // prioridades y dar seguimiento a las PQR.
 const AdminPqrs = () => {
-
-    const {
-        pqrs,
-        agents,
-        loading,
-        error,
-
-        updatingStatusId,
-        updatingPriorityId,
-        assigningPqrId,
-
-        statusChanges,
-        priorityChanges,
-        agentChanges,
-
-        message,
-        messageType,
-        openMessage,
-        closeMessage,
-
-        loadAllPqrs,
-        handleStatusChange,
-        handleUpdateStatus,
-        handlePriorityChange,
-        handleUpdatePriority,
-        handleAgentChange,
-        handleAssignPqr,
-    } = useAdminPqrs();
 
     const {
         token,
@@ -122,9 +102,7 @@ const AdminPqrs = () => {
         agentFilter,
         setAgentFilter,
     ] = useState<
-        | "ALL"
-        | "WITH_AGENT"
-        | "WITHOUT_AGENT"
+        "ALL" | PqrAgentFilter
     >("ALL");
 
     // Controla la fecha inicial.
@@ -138,6 +116,86 @@ const AdminPqrs = () => {
         endDateFilter,
         setEndDateFilter,
     ] = useState("");
+
+    // Espera a que el usuario deje de escribir antes de buscar.
+    const debouncedSearch =
+        useDebouncedValue(
+            searchTerm.trim()
+        );
+
+    // Filtros que se envían al backend.
+    // Los valores "ALL" o vacíos no se envían.
+    const filters: PqrListFilters = {
+        search:
+            debouncedSearch ||
+            undefined,
+        status:
+            statusFilter !== "ALL"
+                ? statusFilter
+                : undefined,
+        priority:
+            priorityFilter !== "ALL"
+                ? priorityFilter
+                : undefined,
+        caseType:
+            caseTypeFilter !== "ALL"
+                ? caseTypeFilter
+                : undefined,
+        agent:
+            agentFilter !== "ALL"
+                ? agentFilter
+                : undefined,
+        dateFrom:
+            startDateFilter ||
+            undefined,
+        dateTo:
+            endDateFilter ||
+            undefined,
+    };
+
+    const {
+        pqrs,
+        agents,
+        loading,
+        error,
+
+        total,
+        hasMore,
+        loadingMore,
+        loadMorePqrs,
+
+        updatingStatusId,
+        updatingPriorityId,
+        assigningPqrId,
+
+        statusChanges,
+        priorityChanges,
+        agentChanges,
+
+        message,
+        messageType,
+        openMessage,
+        closeMessage,
+
+        loadAllPqrs,
+        handleStatusChange,
+        handleUpdateStatus,
+        handlePriorityChange,
+        handleUpdatePriority,
+        handleAgentChange,
+        handleAssignPqr,
+    } = useAdminPqrs(filters);
+
+    // Carga el siguiente bloque al llegar al final de la lista.
+    const sentinelRef =
+        useInfiniteScroll({
+            hasMore,
+            loading:
+                loading ||
+                loadingMore,
+            onLoadMore:
+                loadMorePqrs,
+        });
 
     // Controla la PQR cuyo chat está abierto.
     const [
@@ -207,17 +265,6 @@ const AdminPqrs = () => {
         startDateFilter !== "" ||
         endDateFilter !== "";
 
-    // Obtiene los tipos de caso existentes.
-    const caseTypes =
-        Array.from(
-            new Set(
-                pqrs.map(
-                    (pqr) =>
-                        pqr.caseType
-                )
-            )
-        );
-
     // Opciones reutilizadas por ClearableSelect.
     const statusFilterOptions = [
         {
@@ -243,15 +290,7 @@ const AdminPqrs = () => {
                 "Todos los tipos de caso",
             value: "ALL",
         },
-        ...caseTypes.map(
-            (caseType) => ({
-                label:
-                    getCaseTypeLabel(
-                        caseType
-                    ),
-                value: caseType,
-            })
-        ),
+        ...pqrCaseTypes,
     ];
 
     const agentFilterOptions = [
@@ -271,115 +310,6 @@ const AdminPqrs = () => {
             value: "WITHOUT_AGENT",
         },
     ];
-
-    // Filtra las PQR según búsqueda y filtros activos.
-    const filteredPqrs =
-        pqrs.filter((pqr) => {
-            const normalizedSearch =
-                searchTerm
-                    .toLowerCase()
-                    .trim();
-
-            const matchesSearch =
-                !normalizedSearch ||
-                `${pqr.id}`.includes(
-                    normalizedSearch
-                ) ||
-                `pqr-${pqr.id}`.includes(
-                    normalizedSearch
-                ) ||
-                `#pqr-${pqr.id}`.includes(
-                    normalizedSearch
-                ) ||
-                pqr.description
-                    .toLowerCase()
-                    .includes(
-                        normalizedSearch
-                    ) ||
-                pqr.user?.name
-                    ?.toLowerCase()
-                    .includes(
-                        normalizedSearch
-                    ) ||
-                pqr.user?.email
-                    ?.toLowerCase()
-                    .includes(
-                        normalizedSearch
-                    );
-
-            const matchesStatus =
-                statusFilter ===
-                "ALL" ||
-                pqr.status ===
-                statusFilter;
-
-            const matchesPriority =
-                priorityFilter ===
-                "ALL" ||
-                pqr.priority ===
-                priorityFilter;
-
-            const matchesCaseType =
-                caseTypeFilter ===
-                "ALL" ||
-                pqr.caseType ===
-                caseTypeFilter;
-
-            const matchesAgent =
-                agentFilter ===
-                "ALL" ||
-                (
-                    agentFilter ===
-                    "WITH_AGENT" &&
-                    Boolean(
-                        pqr.assignedTo
-                    )
-                ) ||
-                (
-                    agentFilter ===
-                    "WITHOUT_AGENT" &&
-                    !pqr.assignedTo
-                );
-
-            const createdDate =
-                new Date(
-                    pqr.createdAt
-                );
-
-            const startDate =
-                startDateFilter
-                    ? new Date(
-                        `${startDateFilter}T00:00:00`
-                    )
-                    : null;
-
-            const endDate =
-                endDateFilter
-                    ? new Date(
-                        `${endDateFilter}T23:59:59.999`
-                    )
-                    : null;
-
-            const matchesStartDate =
-                !startDate ||
-                createdDate >=
-                startDate;
-
-            const matchesEndDate =
-                !endDate ||
-                createdDate <=
-                endDate;
-
-            return (
-                matchesSearch &&
-                matchesStatus &&
-                matchesPriority &&
-                matchesCaseType &&
-                matchesAgent &&
-                matchesStartDate &&
-                matchesEndDate
-            );
-        });
 
     const style = {
         container: {
@@ -402,10 +332,6 @@ const AdminPqrs = () => {
             borderRadius: 2,
         },
     };
-
-    if (loading) {
-        return <LoadingBox />;
-    }
 
     if (
         selectedChatPqr &&
@@ -662,19 +588,29 @@ const AdminPqrs = () => {
                 </Alert>
             )}
 
-            {filteredPqrs.length ===
+            {loading ? (
+                <LoadingBox />
+            ) : pqrs.length ===
                 0 ? (
-                <EmptyState
-                    title="No hay PQR registradas"
-                    description="Cuando los usuarios creen PQR, aparecerán en este espacio."
-                />
+                hasActiveFilters ||
+                    debouncedSearch ? (
+                    <EmptyState
+                        title="No se encontraron PQR"
+                        description="Prueba con otra búsqueda o cambia los filtros."
+                    />
+                ) : (
+                    <EmptyState
+                        title="No hay PQR registradas"
+                        description="Cuando los usuarios creen PQR, aparecerán en este espacio."
+                    />
+                )
             ) : (
                 <Box
                     sx={
                         style.list
                     }
                 >
-                    {filteredPqrs.map(
+                    {pqrs.map(
                         (pqr) => (
                             <PqrTicketCard
                                 key={
@@ -745,6 +681,26 @@ const AdminPqrs = () => {
                         )
                     )}
                 </Box>
+            )}
+
+            {!loading && (
+                <InfiniteScrollFooter
+                    sentinelRef={
+                        sentinelRef
+                    }
+                    loadingMore={
+                        loadingMore
+                    }
+                    hasMore={
+                        hasMore
+                    }
+                    shownCount={
+                        pqrs.length
+                    }
+                    total={
+                        total
+                    }
+                />
             )}
 
             <CustomSnackbar

@@ -1,11 +1,14 @@
 import { useEffect, useState } from "react";
 import type {
+    AgentPqrsSummary,
     AgentPqrView,
     Pqr,
+    PqrListFilters,
     PqrPriority,
     PqrStatus,
 } from "../../interfaces/pqrs/pqr.interface";
 import {
+    getAgentPqrsSummary,
     getAvailablePqrs,
     getMyAssignedPqrs,
     takePqr,
@@ -18,20 +21,21 @@ import {
 } from "../../services/sockets/socketService";
 import { getErrorMessage } from "../../utils/common/getErrorMessage";
 import type { MessageType } from "../../interfaces/common/message.interface";
+import { usePaginatedList } from "../common/usePaginatedList";
+
+// Totales en cero mientras se carga el resumen.
+const emptySummary: AgentPqrsSummary = {
+    available: 0,
+    assigned: 0,
+    inProgress: 0,
+    closed: 0,
+};
 
 // Hook encargado de manejar la lógica principal de las PQR del agente.
-export const useAgentPqrs = () => {
-    // PQR disponibles para ser tomadas por el agente.
-    const [availablePqrs, setAvailablePqrs] = useState<Pqr[]>([]);
-
-    // PQR que ya fueron asignadas al agente autenticado.
-    const [assignedPqrs, setAssignedPqrs] = useState<Pqr[]>([]);
-
-    // Controla la carga inicial de la información.
-    const [loading, setLoading] = useState(true);
-
-    // Guarda errores generales al cargar las PQR.
-    const [error, setError] = useState("");
+// Las PQR disponibles y las asignadas se cargan por bloques según los filtros.
+export const useAgentPqrs = (filters: PqrListFilters) => {
+    // Totales mostrados en las tarjetas de resumen.
+    const [summary, setSummary] = useState<AgentPqrsSummary>(emptySummary);
 
     // Guarda el id de la PQR que se está tomando.
     const [takingPqrId, setTakingPqrId] = useState<number | null>(null);
@@ -85,27 +89,75 @@ export const useAgentPqrs = () => {
         setOpenMessage(false);
     };
 
-    // Carga las PQR disponibles y las asignadas al agente.
-    const loadAgentPqrs = async () => {
+    // Convierte los filtros en texto para detectar cuándo cambian.
+    const filtersKey = JSON.stringify(filters);
+
+    // PQR disponibles para ser tomadas, cargadas por bloques.
+    const availableList = usePaginatedList<Pqr>({
+        fetchPage: async (cursor) => {
+            const response = await getAvailablePqrs({
+                ...filters,
+                cursor,
+            });
+
+            return {
+                items: response.pqrs,
+                total: response.total,
+                hasMore: response.hasMore,
+                nextCursor: response.nextCursor,
+            };
+        },
+        reloadKey: filtersKey,
+        errorMessage: "Error al cargar las PQR disponibles.",
+        onLoadMoreError: (text) => showSnackbar(text, "error"),
+    });
+
+    // PQR asignadas al agente, cargadas por bloques.
+    const assignedList = usePaginatedList<Pqr>({
+        fetchPage: async (cursor) => {
+            const response = await getMyAssignedPqrs({
+                ...filters,
+                cursor,
+            });
+
+            return {
+                items: response.pqrs,
+                total: response.total,
+                hasMore: response.hasMore,
+                nextCursor: response.nextCursor,
+            };
+        },
+        reloadKey: filtersKey,
+        errorMessage: "Error al cargar las PQR asignadas.",
+        onLoadMoreError: (text) => showSnackbar(text, "error"),
+    });
+
+    const availablePqrs = availableList.items;
+    const assignedPqrs = assignedList.items;
+    const setAssignedPqrs = assignedList.setItems;
+
+    // Lista que se muestra según la vista seleccionada.
+    const currentList =
+        activeView === "AVAILABLE"
+            ? availableList
+            : assignedList;
+
+    // Carga los totales de las tarjetas de resumen.
+    const loadSummary = async () => {
         try {
-            setLoading(true);
+            const response = await getAgentPqrsSummary();
 
-            const [availableResponse, assignedResponse] = await Promise.all([
-                getAvailablePqrs(),
-                getMyAssignedPqrs(),
-            ]);
-
-            setAvailablePqrs(availableResponse.pqrs);
-            setAssignedPqrs(assignedResponse.pqrs);
+            setSummary(response.summary);
         } catch (error) {
             console.error(error);
-
-            setError(
-                "Error al cargar las PQR. Verifica que el usuario tenga el rol ADMIN o AGENT."
-            );
-        } finally {
-            setLoading(false);
         }
+    };
+
+    // Vuelve a cargar las dos listas desde el inicio y el resumen.
+    const loadAgentPqrs = () => {
+        availableList.reload();
+        assignedList.reload();
+        loadSummary();
     };
 
     // Permite que el agente tome una PQR disponible.
@@ -116,10 +168,16 @@ export const useAgentPqrs = () => {
             const response = await takePqr(pqrId);
 
             // La PQR tomada sale de disponibles.
-            setAvailablePqrs((prev) => prev.filter((pqr) => pqr.id !== pqrId));
+            availableList.setItems((prev) =>
+                prev.filter((pqr) => pqr.id !== pqrId)
+            );
+            availableList.setTotal((prev) => Math.max(prev - 1, 0));
 
             // La PQR tomada entra en asignadas.
             setAssignedPqrs((prev) => [response.pqr, ...prev]);
+            assignedList.setTotal((prev) => prev + 1);
+
+            loadSummary();
 
             // Cambia automáticamente a la vista de asignadas para continuar la gestión.
             setActiveView("ASSIGNED");
@@ -166,6 +224,9 @@ export const useAgentPqrs = () => {
             setAssignedPqrs((prev) =>
                 prev.map((pqr) => (pqr.id === pqrId ? response.pqr : pqr))
             );
+
+            // El cambio de estado puede mover la PQR entre "En seguimiento" y "Cerradas".
+            loadSummary();
 
             // Limpia el cambio temporal después de guardar.
             setStatusByPqrId((prev) => {
@@ -268,9 +329,9 @@ export const useAgentPqrs = () => {
         (pqr) => pqr.id === selectedChatPqrId
     );
 
-    // Carga la información al abrir la vista y escucha actualizaciones del contador de mensajes en tiempo real.
+    // Carga el resumen al abrir la vista y escucha actualizaciones del contador de mensajes en tiempo real.
     useEffect(() => {
-        loadAgentPqrs();
+        loadSummary();
 
         listenPqrUnreadCountUpdated((data) => {
             setAssignedPqrs((currentPqrs) =>
@@ -293,9 +354,15 @@ export const useAgentPqrs = () => {
     return {
         availablePqrs,
         assignedPqrs,
+        summary,
 
-        loading,
-        error,
+        currentPqrs: currentList.items,
+        total: currentList.total,
+        hasMore: currentList.hasMore,
+        loading: currentList.loading,
+        loadingMore: currentList.loadingMore,
+        error: currentList.error,
+        loadMorePqrs: currentList.loadMore,
         takingPqrId,
         updatingStatusId,
         updatingPriorityId,

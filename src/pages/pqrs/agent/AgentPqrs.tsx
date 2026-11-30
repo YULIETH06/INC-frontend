@@ -1,5 +1,4 @@
 import {
-    useMemo,
     useState,
 } from "react";
 
@@ -9,6 +8,7 @@ import {
 } from "@mui/material";
 
 import type {
+    PqrListFilters,
     PqrPriority,
     PqrStatus,
 } from "../../../interfaces/pqrs/pqr.interface";
@@ -22,17 +22,22 @@ import {
 } from "../../../hooks/pqrs/usePqrChat";
 
 import {
+    useDebouncedValue,
+} from "../../../hooks/common/useDebouncedValue";
+
+import {
+    useInfiniteScroll,
+} from "../../../hooks/common/useInfiniteScroll";
+
+import {
     useAuth,
 } from "../../../context/AuthContext";
 
 import {
+    pqrCaseTypes,
     pqrPriorityOptions,
     pqrStatusOptions,
 } from "../../../data/pqrOptions";
-
-import {
-    getCaseTypeLabel,
-} from "../../../utils/pqrs/pqrUtils";
 
 import {
     filterStyles,
@@ -51,6 +56,7 @@ import ViewToggleButtons from "../../../components/common/ViewToggleButtons";
 import ListToolbar from "../../../components/common/ListToolbar";
 import ClearableSelect from "../../../components/common/inputs/ClearableSelect";
 import ActionButton from "../../../components/common/ActionButton";
+import InfiniteScrollFooter from "../../../components/common/InfiniteScrollFooter";
 
 import {
     PqrChatView,
@@ -70,63 +76,11 @@ const AgentPqrs = () => {
 
     const CompletedIcon = appIcons.completed;
 
-    const {
-        availablePqrs,
-        assignedPqrs,
-
-        loading,
-        error,
-        takingPqrId,
-        updatingStatusId,
-        updatingPriorityId,
-
-        activeView,
-        setActiveView,
-
-        statusByPqrId,
-        priorityByPqrId,
-
-        selectedChatPqrId,
-        selectedChatPqr,
-        openPqrChat,
-        closePqrChat,
-
-        message,
-        messageType,
-        openMessage,
-        closeMessage,
-
-        loadAgentPqrs,
-        handleTakePqr,
-        handleStatusChange,
-        handleUpdateStatus,
-        handlePriorityChange,
-        handleUpdatePriority,
-    } = useAgentPqrs();
-
     // Token y usuario utilizados por el chat.
     const {
         token,
         user,
     } = useAuth();
-
-    const {
-        messages,
-        messageText,
-        setMessageText,
-        selectedFile,
-        handleSelectFile,
-        handleRemoveSelectedFile,
-        loadingMessages,
-        sendingAttachment,
-        chatError,
-        setChatError,
-        handleSendMessage,
-    } = usePqrChat({
-        pqrId:
-            selectedChatPqrId,
-        token,
-    });
 
     // Texto utilizado para buscar dentro del listado actual.
     const [
@@ -156,6 +110,100 @@ const AgentPqrs = () => {
         setCaseTypeFilter,
     ] = useState("ALL");
 
+    // Espera a que el usuario deje de escribir antes de buscar.
+    const debouncedSearch =
+        useDebouncedValue(
+            searchTerm.trim()
+        );
+
+    // Filtros que se envían al backend.
+    // Los valores "ALL" o vacíos no se envían.
+    const filters: PqrListFilters = {
+        search:
+            debouncedSearch ||
+            undefined,
+        status:
+            statusFilter !== "ALL"
+                ? statusFilter
+                : undefined,
+        priority:
+            priorityFilter !== "ALL"
+                ? priorityFilter
+                : undefined,
+        caseType:
+            caseTypeFilter !== "ALL"
+                ? caseTypeFilter
+                : undefined,
+    };
+
+    const {
+        summary,
+
+        currentPqrs,
+        total,
+        hasMore,
+        loading,
+        loadingMore,
+        error,
+        loadMorePqrs,
+
+        takingPqrId,
+        updatingStatusId,
+        updatingPriorityId,
+
+        activeView,
+        setActiveView,
+
+        statusByPqrId,
+        priorityByPqrId,
+
+        selectedChatPqrId,
+        selectedChatPqr,
+        openPqrChat,
+        closePqrChat,
+
+        message,
+        messageType,
+        openMessage,
+        closeMessage,
+
+        loadAgentPqrs,
+        handleTakePqr,
+        handleStatusChange,
+        handleUpdateStatus,
+        handlePriorityChange,
+        handleUpdatePriority,
+    } = useAgentPqrs(filters);
+
+    const {
+        messages,
+        messageText,
+        setMessageText,
+        selectedFile,
+        handleSelectFile,
+        handleRemoveSelectedFile,
+        loadingMessages,
+        sendingAttachment,
+        chatError,
+        setChatError,
+        handleSendMessage,
+    } = usePqrChat({
+        pqrId:
+            selectedChatPqrId,
+        token,
+    });
+
+    // Carga el siguiente bloque al llegar al final de la lista.
+    const sentinelRef =
+        useInfiniteScroll({
+            hasMore,
+            loading:
+                loading ||
+                loadingMore,
+            onLoadMore:
+                loadMorePqrs,
+        });
+
     // Limpia todos los filtros aplicados.
     const clearFilters = () => {
         setStatusFilter("ALL");
@@ -169,29 +217,13 @@ const AgentPqrs = () => {
         priorityFilter !== "ALL" ||
         caseTypeFilter !== "ALL";
 
-    // Cuenta las PQR asignadas que aún están en seguimiento.
-    const pendingAssigned =
-        assignedPqrs.filter(
-            (pqr) =>
-                pqr.status !==
-                "CERRADA"
-        ).length;
-
-    // Cuenta las PQR asignadas ya cerradas.
-    const closedAssigned =
-        assignedPqrs.filter(
-            (pqr) =>
-                pqr.status ===
-                "CERRADA"
-        ).length;
-
     // Información mostrada en las tarjetas de resumen.
     const summaryItems = [
         {
             label:
                 "Disponibles",
             value:
-                availablePqrs.length,
+                summary.available,
             icon: (
                 <FolderOpenIcon fontSize="small" />
             ),
@@ -200,7 +232,7 @@ const AgentPqrs = () => {
             label:
                 "Asignadas a mí",
             value:
-                assignedPqrs.length,
+                summary.assigned,
             icon: (
                 <AssignmentIcon fontSize="small" />
             ),
@@ -209,7 +241,7 @@ const AgentPqrs = () => {
             label:
                 "En seguimiento",
             value:
-                pendingAssigned,
+                summary.inProgress,
             icon: (
                 <PendingIcon fontSize="small" />
             ),
@@ -218,7 +250,7 @@ const AgentPqrs = () => {
             label:
                 "Cerradas",
             value:
-                closedAssigned,
+                summary.closed,
             icon: (
                 <CompletedIcon fontSize="small" />
             ),
@@ -233,7 +265,7 @@ const AgentPqrs = () => {
             label:
                 "Disponibles",
             count:
-                availablePqrs.length,
+                summary.available,
             icon: (
                 <FolderOpenIcon />
             ),
@@ -244,38 +276,12 @@ const AgentPqrs = () => {
             label:
                 "Mis asignadas",
             count:
-                assignedPqrs.length,
+                summary.assigned,
             icon: (
                 <AssignmentIcon />
             ),
         },
     ];
-
-    // Define qué listado se muestra según la vista seleccionada.
-    const currentPqrs =
-        activeView ===
-            "AVAILABLE"
-            ? availablePqrs
-            : assignedPqrs;
-
-    // Obtiene los tipos de caso disponibles en la vista actual.
-    const caseTypeOptions =
-        useMemo(() => {
-            return Array.from(
-                new Set(
-                    currentPqrs
-                        .map(
-                            (pqr) =>
-                                pqr.caseType
-                        )
-                        .filter(
-                            Boolean
-                        )
-                )
-            );
-        }, [
-            currentPqrs,
-        ]);
 
     // Opciones disponibles para el filtro por estado.
     const statusFilterOptions = [
@@ -304,101 +310,8 @@ const AgentPqrs = () => {
                 "Todos los tipos de caso",
             value: "ALL",
         },
-        ...caseTypeOptions.map(
-            (caseType) => ({
-                label:
-                    getCaseTypeLabel(
-                        caseType
-                    ),
-                value:
-                    caseType,
-            })
-        ),
+        ...pqrCaseTypes,
     ];
-
-    /*
-     * Filtra las PQR.
-     *
-     * La búsqueda solo incluye campos que no tienen
-     * un filtro específico:
-     *
-     * - ID
-     * - descripción
-     * - nombre del usuario
-     * - correo del usuario
-     *
-     * Estado, prioridad y tipo de caso se manejan
-     * exclusivamente desde sus filtros.
-     */
-    const filteredPqrs =
-        useMemo(() => {
-            const normalizedSearch =
-                searchTerm
-                    .toLowerCase()
-                    .trim();
-
-            return currentPqrs.filter(
-                (pqr) => {
-                    const matchesSearch =
-                        !normalizedSearch ||
-                        `${pqr.id}`.includes(
-                            normalizedSearch
-                        ) ||
-                        `pqr-${pqr.id}`.includes(
-                            normalizedSearch
-                        ) ||
-                        `#pqr-${pqr.id}`.includes(
-                            normalizedSearch
-                        ) ||
-                        pqr.description
-                            .toLowerCase()
-                            .includes(
-                                normalizedSearch
-                            ) ||
-                        pqr.user?.name
-                            ?.toLowerCase()
-                            .includes(
-                                normalizedSearch
-                            ) ||
-                        pqr.user?.email
-                            ?.toLowerCase()
-                            .includes(
-                                normalizedSearch
-                            );
-
-                    const matchesStatus =
-                        statusFilter ===
-                        "ALL" ||
-                        pqr.status ===
-                        statusFilter;
-
-                    const matchesPriority =
-                        priorityFilter ===
-                        "ALL" ||
-                        pqr.priority ===
-                        priorityFilter;
-
-                    const matchesCaseType =
-                        caseTypeFilter ===
-                        "ALL" ||
-                        pqr.caseType ===
-                        caseTypeFilter;
-
-                    return (
-                        matchesSearch &&
-                        matchesStatus &&
-                        matchesPriority &&
-                        matchesCaseType
-                    );
-                }
-            );
-        }, [
-            currentPqrs,
-            searchTerm,
-            statusFilter,
-            priorityFilter,
-            caseTypeFilter,
-        ]);
 
     const style = {
         container: {
@@ -440,10 +353,6 @@ const AgentPqrs = () => {
                 "start",
         },
     };
-
-    if (loading) {
-        return <LoadingBox />;
-    }
 
     // Muestra el chat cuando existe una PQR seleccionada.
     if (
@@ -670,7 +579,9 @@ const AgentPqrs = () => {
             )}
 
             {/* Estado vacío según la vista seleccionada. */}
-            {filteredPqrs.length ===
+            {loading ? (
+                <LoadingBox />
+            ) : currentPqrs.length ===
                 0 ? (
                 <EmptyState
                     title="No se encontraron PQR"
@@ -687,7 +598,7 @@ const AgentPqrs = () => {
                         style.list
                     }
                 >
-                    {filteredPqrs.map(
+                    {currentPqrs.map(
                         (pqr) => (
                             <PqrTicketCard
                                 key={
@@ -743,6 +654,26 @@ const AgentPqrs = () => {
                         )
                     )}
                 </Box>
+            )}
+
+            {!loading && (
+                <InfiniteScrollFooter
+                    sentinelRef={
+                        sentinelRef
+                    }
+                    loadingMore={
+                        loadingMore
+                    }
+                    hasMore={
+                        hasMore
+                    }
+                    shownCount={
+                        currentPqrs.length
+                    }
+                    total={
+                        total
+                    }
+                />
             )}
 
             {/* Mensajes de éxito, error o advertencia. */}

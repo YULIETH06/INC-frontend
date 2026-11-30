@@ -244,6 +244,24 @@ Esto evita duplicar información en la base de datos y permite conocer el avance
 10. La pantalla es solo de lectura: no permite editar ni eliminar registros.
 ```
 
+### Flujo de la carga por bloques de PQR en frontend
+
+```txt
+1. La página (AdminPqrs, AgentPqrs o MyPqrs) arma el objeto de filtros con los valores seleccionados. Los valores "Todos" no se envían.
+2. El buscador pasa por useDebouncedValue: la búsqueda se envía 400 ms después de que el usuario deja de escribir.
+3. El hook del módulo recibe los filtros y usePaginatedList pide el primer bloque (20 PQR) al backend.
+4. La lista muestra las PQR y, al final, InfiniteScrollFooter con el texto "Mostrando 20 de X".
+5. Cuando el usuario baja hasta el final, useInfiniteScroll detecta el pie de la lista y pide el siguiente bloque enviando el cursor.
+6. El nuevo bloque se agrega al final de la lista, sin repetir PQR. Mientras llega, se muestra el indicador de carga.
+7. Cuando ya no quedan más, el pie muestra "Se muestran los X registros" y deja de pedir bloques.
+8. Al cambiar un filtro o la búsqueda, la lista vuelve a empezar desde el primer bloque. Si llega una respuesta de una consulta anterior, se ignora.
+9. Al cambiar el estado, la prioridad o el agente de una PQR, solo se actualiza esa PQR en la lista, sin recargar.
+10. El botón de actualizar vuelve a cargar desde el primer bloque.
+11. Las tarjetas de resumen de "Mis PQR" y del agente se consultan aparte (/pqrs/my/summary y /pqrs/agent/summary), porque la lista no tiene todas las PQR. Se vuelven a consultar al calificar, tomar una PQR o cambiar su estado.
+12. En la pantalla del agente, las listas de disponibles y asignadas se cargan por separado. Al tomar una PQR, sale de disponibles y entra al inicio de asignadas.
+13. Si falla la carga de un bloque siguiente, se muestra un mensaje y se detiene el scroll hasta que el usuario actualice la lista.
+```
+
 ### Flujo del cierre de sesión por inactividad
 
 ```txt

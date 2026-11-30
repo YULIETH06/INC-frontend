@@ -91,6 +91,61 @@ export interface PqrResponse {
   pqrs: Pqr[];
 }
 
+// Filtro de asignación de agente en los listados de PQR.
+export type PqrAgentFilter = "WITH_AGENT" | "WITHOUT_AGENT";
+
+// Filtros que se envían al backend para consultar las PQR.
+export interface PqrListFilters {
+  search?: string;
+  status?: PqrStatus;
+  priority?: PqrPriority;
+  caseType?: string;
+  agent?: PqrAgentFilter;
+  dateFrom?: string;
+  dateTo?: string;
+}
+
+// Filtros más los datos para pedir un bloque de PQR.
+export interface PqrListParams extends PqrListFilters {
+  cursor?: number;
+  limit?: number;
+}
+
+// Respuesta al obtener un bloque de PQR.
+export interface PqrPageResponse extends PqrResponse {
+  total: number;
+  hasMore: boolean;
+  nextCursor: number | null;
+}
+
+// Totales de las PQR del usuario para las tarjetas de resumen.
+export interface MyPqrsSummary {
+  total: number;
+  inProgress: number;
+  closed: number;
+  pendingRating: number;
+}
+
+// Totales de las PQR del agente para las tarjetas de resumen.
+export interface AgentPqrsSummary {
+  available: number;
+  assigned: number;
+  inProgress: number;
+  closed: number;
+}
+
+// Respuesta al obtener el resumen de PQR del usuario.
+export interface MyPqrsSummaryResponse {
+  message: string;
+  summary: MyPqrsSummary;
+}
+
+// Respuesta al obtener el resumen de PQR del agente.
+export interface AgentPqrsSummaryResponse {
+  message: string;
+  summary: AgentPqrsSummary;
+}
+
 // Respuesta para endpoints que devuelven una sola PQR.
 export interface SinglePqrResponse {
   message: string;

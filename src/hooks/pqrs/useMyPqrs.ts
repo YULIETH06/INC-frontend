@@ -1,23 +1,35 @@
 import { useEffect, useState } from "react";
-import type { Pqr } from "../../interfaces/pqrs/pqr.interface";
-import { getMyPqrs, ratePqr } from "../../services/pqrs/pqrService";
+import type {
+  MyPqrsSummary,
+  Pqr,
+  PqrListFilters,
+} from "../../interfaces/pqrs/pqr.interface";
+import {
+  getMyPqrs,
+  getMyPqrsSummary,
+  ratePqr,
+} from "../../services/pqrs/pqrService";
 import {
   getSocket,
   listenPqrUnreadCountUpdated,
 } from "../../services/sockets/socketService";
 import { getErrorMessage } from "../../utils/common/getErrorMessage";
 import type { MessageType } from "../../interfaces/common/message.interface";
+import { usePaginatedList } from "../common/usePaginatedList";
+
+// Totales en cero mientras se carga el resumen.
+const emptySummary: MyPqrsSummary = {
+  total: 0,
+  inProgress: 0,
+  closed: 0,
+  pendingRating: 0,
+};
 
 // Hook encargado de manejar las PQR del usuario autenticado.
-export const useMyPqrs = () => {
-  // Lista de PQR creadas por el usuario.
-  const [pqrs, setPqrs] = useState<Pqr[]>([]);
-
-  // Controla la carga inicial de la vista.
-  const [loading, setLoading] = useState(true);
-
-  // Guarda errores generales al cargar las PQR.
-  const [error, setError] = useState("");
+// Las PQR se cargan por bloques según los filtros recibidos.
+export const useMyPqrs = (filters: PqrListFilters) => {
+  // Totales mostrados en las tarjetas de resumen.
+  const [summary, setSummary] = useState<MyPqrsSummary>(emptySummary);
 
   // PQR que tiene abierto el formulario de calificación.
   const [ratingPqrId, setRatingPqrId] = useState<number | null>(null);
@@ -41,21 +53,51 @@ export const useMyPqrs = () => {
   const [message, setMessage] = useState("");
   const [messageType, setMessageType] = useState<MessageType>("success");
 
-  // Carga las PQR del usuario autenticado desde el backend.
-  const loadMyPqrs = async () => {
+  // Lista de PQR del usuario cargada por bloques con los filtros actuales.
+  const {
+    items: pqrs,
+    setItems: setPqrs,
+    total,
+    hasMore,
+    loading,
+    loadingMore,
+    error,
+    reload: reloadPqrs,
+    loadMore: loadMorePqrs,
+  } = usePaginatedList<Pqr>({
+    fetchPage: async (cursor) => {
+      const response = await getMyPqrs({
+        ...filters,
+        cursor,
+      });
+
+      return {
+        items: response.pqrs,
+        total: response.total,
+        hasMore: response.hasMore,
+        nextCursor: response.nextCursor,
+      };
+    },
+    reloadKey: JSON.stringify(filters),
+    errorMessage: "Error al cargar las PQR.",
+    onLoadMoreError: (text) => showMessage(text, "error"),
+  });
+
+  // Carga los totales de las tarjetas de resumen.
+  const loadSummary = async () => {
     try {
-      setLoading(true);
-      setError("");
+      const response = await getMyPqrsSummary();
 
-      const response = await getMyPqrs();
-
-      setPqrs(response.pqrs);
+      setSummary(response.summary);
     } catch (error) {
       console.error(error);
-      setError("Error al cargar las PQR. Verifica que el usuario tenga el rol Usuario o Agente.");
-    } finally {
-      setLoading(false);
     }
+  };
+
+  // Vuelve a cargar la lista desde el inicio y el resumen.
+  const loadMyPqrs = () => {
+    reloadPqrs();
+    loadSummary();
   };
 
   // Abre el formulario de calificación dentro de la tarjeta.
@@ -141,6 +183,10 @@ export const useMyPqrs = () => {
       );
 
       showMessage(response.message, "success");
+
+      // La PQR calificada sale del contador "Por calificar".
+      loadSummary();
+
       closeRatingForm();
     } catch (error) {
       console.error(error);
@@ -150,9 +196,9 @@ export const useMyPqrs = () => {
     }
   };
 
-  // Carga las PQR y escucha actualizaciones del contador de mensajes en tiempo real.
+  // Carga el resumen y escucha actualizaciones del contador de mensajes en tiempo real.
   useEffect(() => {
-    loadMyPqrs();
+    loadSummary();
 
     listenPqrUnreadCountUpdated((data) => {
       setPqrs((currentPqrs) =>
@@ -174,9 +220,14 @@ export const useMyPqrs = () => {
 
   return {
     pqrs,
+    summary,
+    total,
+    hasMore,
     loading,
+    loadingMore,
     error,
     loadMyPqrs,
+    loadMorePqrs,
 
     ratingPqrId,
     rating,

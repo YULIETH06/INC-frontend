@@ -21,12 +21,21 @@ import {
 } from "@mui/material/styles";
 
 import type {
+    PqrListFilters,
     PqrStatus,
 } from "../../../interfaces/pqrs/pqr.interface";
 
 import {
     useMyPqrs,
 } from "../../../hooks/pqrs/useMyPqrs";
+
+import {
+    useDebouncedValue,
+} from "../../../hooks/common/useDebouncedValue";
+
+import {
+    useInfiniteScroll,
+} from "../../../hooks/common/useInfiniteScroll";
 
 import {
     useAuth,
@@ -46,6 +55,7 @@ import {
 } from "../../../utils/pqrs/pqrUtils";
 
 import {
+    pqrCaseTypes,
     pqrStatusOptions,
 } from "../../../data/pqrOptions";
 
@@ -65,6 +75,7 @@ import StatsSummary from "../../../components/common/StatsSummary";
 import ListToolbar from "../../../components/common/ListToolbar";
 import ClearableSelect from "../../../components/common/inputs/ClearableSelect";
 import ActionButton from "../../../components/common/ActionButton";
+import InfiniteScrollFooter from "../../../components/common/InfiniteScrollFooter";
 
 import PqrRatingSummary from "../../../components/pqrs/PqrRatingSummary";
 
@@ -91,11 +102,61 @@ const ChatIcon = appIcons.chat;
 const MyPqrs = () => {
     const theme = useTheme();
 
+    // Token y usuario utilizados por el chat.
+    const { token, user } = useAuth();
+
+    // Texto utilizado para buscar PQR.
+    const [
+        searchTerm,
+        setSearchTerm,
+    ] = useState("");
+
+    // Filtro por estado.
+    const [
+        statusFilter,
+        setStatusFilter,
+    ] = useState<
+        "ALL" | PqrStatus
+    >("ALL");
+
+    // Filtro por tipo de caso.
+    const [
+        caseTypeFilter,
+        setCaseTypeFilter,
+    ] = useState("ALL");
+
+    // Espera a que el usuario deje de escribir antes de buscar.
+    const debouncedSearch =
+        useDebouncedValue(
+            searchTerm.trim()
+        );
+
+    // Filtros que se envían al backend.
+    // Los valores "ALL" o vacíos no se envían.
+    const filters: PqrListFilters = {
+        search:
+            debouncedSearch ||
+            undefined,
+        status:
+            statusFilter !== "ALL"
+                ? statusFilter
+                : undefined,
+        caseType:
+            caseTypeFilter !== "ALL"
+                ? caseTypeFilter
+                : undefined,
+    };
+
     const {
         pqrs,
+        summary,
+        total,
+        hasMore,
         loading,
+        loadingMore,
         error,
         loadMyPqrs,
+        loadMorePqrs,
 
         ratingPqrId,
         rating,
@@ -117,10 +178,7 @@ const MyPqrs = () => {
         closeRatingForm,
         submitRating,
         closeMessage,
-    } = useMyPqrs();
-
-    // Token y usuario utilizados por el chat.
-    const { token, user } = useAuth();
+    } = useMyPqrs(filters);
 
     const {
         messages,
@@ -140,19 +198,16 @@ const MyPqrs = () => {
         token,
     });
 
-    // Texto utilizado para buscar PQR.
-    const [
-        searchTerm,
-        setSearchTerm,
-    ] = useState("");
-
-    // Filtro por estado.
-    const [
-        statusFilter,
-        setStatusFilter,
-    ] = useState<
-        "ALL" | PqrStatus
-    >("ALL");
+    // Carga el siguiente bloque al llegar al final de la lista.
+    const sentinelRef =
+        useInfiniteScroll({
+            hasMore,
+            loading:
+                loading ||
+                loadingMore,
+            onLoadMore:
+                loadMorePqrs,
+        });
 
     // Obtiene la etiqueta visible de un estado.
     const getStatusLabel = (
@@ -168,15 +223,17 @@ const MyPqrs = () => {
         );
     };
 
-    // Limpia el filtro por estado.
+    // Limpia los filtros.
     const clearFilters = () => {
         setStatusFilter("ALL");
+        setCaseTypeFilter("ALL");
     };
 
     // Indica si existe algún filtro activo.
     // La búsqueda se controla independientemente.
     const hasActiveFilters =
-        statusFilter !== "ALL";
+        statusFilter !== "ALL" ||
+        caseTypeFilter !== "ALL";
 
     // Opciones disponibles para el filtro por estado.
     const statusFilterOptions = [
@@ -188,30 +245,15 @@ const MyPqrs = () => {
         ...pqrStatusOptions,
     ];
 
-    // Cuenta las PQR que todavía no están cerradas.
-    const pendingPqrs =
-        pqrs.filter(
-            (pqr) =>
-                pqr.status !==
-                "CERRADA"
-        ).length;
-
-    // Cuenta las PQR cerradas.
-    const closedPqrs =
-        pqrs.filter(
-            (pqr) =>
-                pqr.status ===
-                "CERRADA"
-        ).length;
-
-    // Cuenta las PQR cerradas pendientes de calificación.
-    const pendingRatingPqrs =
-        pqrs.filter(
-            (pqr) =>
-                pqr.status ===
-                "CERRADA" &&
-                !pqr.rating
-        ).length;
+    // Opciones disponibles para el filtro por tipo de caso.
+    const caseTypeFilterOptions = [
+        {
+            label:
+                "Todos los tipos de caso",
+            value: "ALL",
+        },
+        ...pqrCaseTypes,
+    ];
 
     // Información mostrada en las tarjetas de resumen.
     const summaryItems = [
@@ -219,7 +261,7 @@ const MyPqrs = () => {
             label:
                 "Mis PQR",
             value:
-                pqrs.length,
+                summary.total,
             icon: (
                 <AssignmentIcon fontSize="small" />
             ),
@@ -228,7 +270,7 @@ const MyPqrs = () => {
             label:
                 "En seguimiento",
             value:
-                pendingPqrs,
+                summary.inProgress,
             icon: (
                 <PendingIcon fontSize="small" />
             ),
@@ -237,7 +279,7 @@ const MyPqrs = () => {
             label:
                 "Cerradas",
             value:
-                closedPqrs,
+                summary.closed,
             icon: (
                 <CompletedIcon fontSize="small" />
             ),
@@ -246,73 +288,12 @@ const MyPqrs = () => {
             label:
                 "Por calificar",
             value:
-                pendingRatingPqrs,
+                summary.pendingRating,
             icon: (
                 <RatingIcon fontSize="small" />
             ),
         },
     ];
-
-    /*
-     * Filtra las PQR.
-     *
-     * El buscador solamente utiliza campos que
-     * no tienen un filtro propio:
-     *
-     * - ID
-     * - descripción
-     * - tipo de caso
-     *
-     * Estado se maneja exclusivamente desde
-     * su filtro.
-     */
-    const filteredPqrs =
-        pqrs.filter((pqr) => {
-            const normalizedSearch =
-                searchTerm
-                    .toLowerCase()
-                    .trim();
-
-            const matchesSearch =
-                !normalizedSearch ||
-                `${pqr.id}`.includes(
-                    normalizedSearch
-                ) ||
-                `pqr-${pqr.id}`.includes(
-                    normalizedSearch
-                ) ||
-                `#pqr-${pqr.id}`.includes(
-                    normalizedSearch
-                ) ||
-                pqr.description
-                    .toLowerCase()
-                    .includes(
-                        normalizedSearch
-                    ) ||
-                pqr.caseType
-                    .toLowerCase()
-                    .includes(
-                        normalizedSearch
-                    ) ||
-                getCaseTypeLabel(
-                    pqr.caseType
-                )
-                    .toLowerCase()
-                    .includes(
-                        normalizedSearch
-                    );
-
-            const matchesStatus =
-                statusFilter ===
-                "ALL" ||
-                pqr.status ===
-                statusFilter;
-
-            return (
-                matchesSearch &&
-                matchesStatus
-            );
-        });
 
     const style = {
         container: {
@@ -605,12 +586,6 @@ const MyPqrs = () => {
         },
     };
 
-    if (loading) {
-        return (
-            <LoadingBox />
-        );
-    }
-
     // Muestra el chat cuando existe una PQR seleccionada.
     if (
         selectedChatPqr &&
@@ -660,8 +635,8 @@ const MyPqrs = () => {
 
             <Box sx={style.topBar}>
                 <Typography sx={style.helperText}>
-                    {filteredPqrs.length} PQR encontradas
-                    {hasActiveFilters && " con filtros aplicados"}
+                    {total} PQR encontradas
+                    {(hasActiveFilters || debouncedSearch) && " con filtros aplicados"}
                 </Typography>
 
                 <Box
@@ -681,7 +656,7 @@ const MyPqrs = () => {
                         filterActive={
                             hasActiveFilters
                         }
-                        filterTitle="Filtrar por estado"
+                        filterTitle="Filtrar PQR"
                         filterTooltip="Filtrar PQR"
                         filterContent={
                             <Box
@@ -710,6 +685,21 @@ const MyPqrs = () => {
                                     minWidth="100%"
                                 />
 
+                                <ClearableSelect
+                                    label="Tipo de caso"
+                                    value={
+                                        caseTypeFilter
+                                    }
+                                    options={
+                                        caseTypeFilterOptions
+                                    }
+                                    onChange={
+                                        setCaseTypeFilter
+                                    }
+                                    size="small"
+                                    minWidth="100%"
+                                />
+
                                 <ActionButton
                                     actionType="clear"
                                     fullWidth
@@ -724,7 +714,7 @@ const MyPqrs = () => {
                                         filterStyles.clearFilterButton
                                     }
                                 >
-                                    Limpiar filtro
+                                    Limpiar filtros
                                 </ActionButton>
                             </Box>
                         }
@@ -749,13 +739,17 @@ const MyPqrs = () => {
             )}
 
             {/* Estado vacío cuando el usuario no tiene PQR. */}
-            {pqrs.length ===
-                0 ? (
+            {loading ? (
+                <LoadingBox />
+            ) : pqrs.length ===
+                0 &&
+                !hasActiveFilters &&
+                !debouncedSearch ? (
                 <EmptyState
                     title="No tienes PQR registradas"
                     description="Cuando crees una PQR, aparecerá en este espacio."
                 />
-            ) : filteredPqrs.length ===
+            ) : pqrs.length ===
                 0 ? (
                 <EmptyState
                     title="No se encontraron PQR"
@@ -765,7 +759,7 @@ const MyPqrs = () => {
                 <Box
                     sx={style.list}
                 >
-                    {filteredPqrs.map(
+                    {pqrs.map(
                         (pqr) => (
                             <Paper
                                 key={
@@ -1071,6 +1065,26 @@ const MyPqrs = () => {
                         )
                     )}
                 </Box>
+            )}
+
+            {!loading && (
+                <InfiniteScrollFooter
+                    sentinelRef={
+                        sentinelRef
+                    }
+                    loadingMore={
+                        loadingMore
+                    }
+                    hasMore={
+                        hasMore
+                    }
+                    shownCount={
+                        pqrs.length
+                    }
+                    total={
+                        total
+                    }
+                />
             )}
 
             <CustomSnackbar

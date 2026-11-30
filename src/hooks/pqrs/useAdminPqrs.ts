@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import type {
     Pqr,
+    PqrListFilters,
     PqrPriority,
     PqrStatus,
 } from "../../interfaces/pqrs/pqr.interface";
@@ -14,20 +15,13 @@ import {
 } from "../../services/pqrs/pqrService";
 import { getAgents } from "../../services/users/userService";
 import { getErrorMessage } from "../../utils/common/getErrorMessage";
+import { usePaginatedList } from "../common/usePaginatedList";
 
 // Hook encargado de manejar la lógica administrativa de PQR.
-export const useAdminPqrs = () => {
-    // Lista de todas las PQR del sistema.
-    const [pqrs, setPqrs] = useState<Pqr[]>([]);
-
+// Las PQR se cargan por bloques según los filtros recibidos.
+export const useAdminPqrs = (filters: PqrListFilters) => {
     // Lista de agentes disponibles para asignar o reasignar PQR.
     const [agents, setAgents] = useState<User[]>([]);
-
-    // Controla la carga inicial de la vista.
-    const [loading, setLoading] = useState(true);
-
-    // Mensaje de error general.
-    const [error, setError] = useState("");
 
     // Guarda el id de la PQR cuyo estado se está actualizando.
     const [updatingStatusId, setUpdatingStatusId] = useState<number | null>(
@@ -77,27 +71,46 @@ export const useAdminPqrs = () => {
         setOpenMessage(false);
     };
 
-    // Carga todas las PQR y los agentes para el administrador.
-    const loadAllPqrs = async () => {
+    // Lista de PQR cargada por bloques con los filtros actuales.
+    const {
+        items: pqrs,
+        setItems: setPqrs,
+        total,
+        hasMore,
+        loading,
+        loadingMore,
+        error,
+        reload: loadAllPqrs,
+        loadMore: loadMorePqrs,
+    } = usePaginatedList<Pqr>({
+        fetchPage: async (cursor) => {
+            const response = await getAllPqrs({
+                ...filters,
+                cursor,
+            });
+
+            return {
+                items: response.pqrs,
+                total: response.total,
+                hasMore: response.hasMore,
+                nextCursor: response.nextCursor,
+            };
+        },
+        reloadKey: JSON.stringify(filters),
+        errorMessage: "Error al cargar las PQR.",
+        onLoadMoreError: (text) => showSnackbar(text, "error"),
+    });
+
+    // Carga los agentes disponibles para asignar PQR.
+    const loadAgents = async () => {
         try {
-            setLoading(true);
-            setError("");
+            const agentsResponse = await getAgents();
 
-            const [pqrsResponse, agentsResponse] = await Promise.all([
-                getAllPqrs(),
-                getAgents(),
-            ]);
-
-            setPqrs(pqrsResponse.pqrs);
             setAgents(agentsResponse.agents);
         } catch (error) {
             console.error(error);
 
-            setError(
-                "Error al cargar las PQR. Verifica que el usuario tenga rol ADMIN."
-            );
-        } finally {
-            setLoading(false);
+            showSnackbar("Error al cargar los agentes.", "error");
         }
     };
 
@@ -298,9 +311,9 @@ export const useAdminPqrs = () => {
     };
 
 
-    // Carga las PQR cuando se abre la vista.
+    // Carga los agentes una sola vez al abrir la vista.
     useEffect(() => {
-        loadAllPqrs();
+        loadAgents();
     }, []);
 
     return {
@@ -308,6 +321,11 @@ export const useAdminPqrs = () => {
         agents,
         loading,
         error,
+
+        total,
+        hasMore,
+        loadingMore,
+        loadMorePqrs,
 
         updatingStatusId,
         updatingPriorityId,

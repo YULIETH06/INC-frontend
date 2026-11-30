@@ -1,10 +1,13 @@
 import api from "../../api/axios";
 import type {
+  AgentPqrsSummaryResponse,
   CreatePqrData,
+  MyPqrsSummaryResponse,
   PqrMessagesResponse,
   PqrMessageWithAttachmentResponse,
+  PqrListParams,
+  PqrPageResponse,
   PqrPriority,
-  PqrResponse,
   PqrStatus,
   RatePqrData,
   RatePqrResponse,
@@ -37,15 +40,37 @@ export const createPqr = async (
   return response.data;
 };
 
-// Obtiene las PQR creadas por el usuario autenticado.
-export const getMyPqrs = async (): Promise<PqrResponse> => {
-  const response = await api.get<PqrResponse>("/pqrs/my");
+// Obtiene un bloque de las PQR creadas por el usuario autenticado.
+export const getMyPqrs = async (
+  params: PqrListParams = {}
+): Promise<PqrPageResponse> => {
+  const response = await api.get<PqrPageResponse>("/pqrs/my", {
+    params,
+  });
   return response.data;
 };
 
-// Obtiene todas las PQR. Endpoint usado por ADMIN.
-export const getAllPqrs = async (): Promise<PqrResponse> => {
-  const response = await api.get<PqrResponse>("/pqrs");
+// Obtiene los totales de las PQR del usuario para las tarjetas de resumen.
+export const getMyPqrsSummary = async (): Promise<MyPqrsSummaryResponse> => {
+  const response = await api.get<MyPqrsSummaryResponse>("/pqrs/my/summary");
+  return response.data;
+};
+
+// Obtiene los totales de las PQR del agente para las tarjetas de resumen.
+export const getAgentPqrsSummary = async (): Promise<AgentPqrsSummaryResponse> => {
+  const response = await api.get<AgentPqrsSummaryResponse>(
+    "/pqrs/agent/summary"
+  );
+  return response.data;
+};
+
+// Obtiene un bloque de todas las PQR. Endpoint usado por ADMIN.
+export const getAllPqrs = async (
+  params: PqrListParams = {}
+): Promise<PqrPageResponse> => {
+  const response = await api.get<PqrPageResponse>("/pqrs", {
+    params,
+  });
   return response.data;
 };
 
@@ -117,9 +142,13 @@ export const sendPqrMessageWithAttachment = async (
   return response.data;
 };
 
-// Obtiene las PQR disponibles para ser tomadas por un AGENT.
-export const getAvailablePqrs = async (): Promise<PqrResponse> => {
-  const response = await api.get<PqrResponse>("/pqrs/available");
+// Obtiene un bloque de las PQR disponibles para ser tomadas por un AGENT.
+export const getAvailablePqrs = async (
+  params: PqrListParams = {}
+): Promise<PqrPageResponse> => {
+  const response = await api.get<PqrPageResponse>("/pqrs/available", {
+    params,
+  });
   return response.data;
 };
 
@@ -155,9 +184,13 @@ export const unassignPqr = async (
   return response.data;
 };
 
-// Obtiene las PQR asignadas al AGENT autenticado.
-export const getMyAssignedPqrs = async (): Promise<PqrResponse> => {
-  const response = await api.get<PqrResponse>("/pqrs/assigned/my");
+// Obtiene un bloque de las PQR asignadas al AGENT autenticado.
+export const getMyAssignedPqrs = async (
+  params: PqrListParams = {}
+): Promise<PqrPageResponse> => {
+  const response = await api.get<PqrPageResponse>("/pqrs/assigned/my", {
+    params,
+  });
   return response.data;
 };
 
