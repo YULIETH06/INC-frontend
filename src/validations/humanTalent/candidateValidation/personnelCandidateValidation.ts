@@ -164,6 +164,13 @@ export const candidateTechnicalEvaluationSchema =
                     } = this.parent;
 
                     if (
+                        this.options.context
+                            ?.hasSavedExamEvidence
+                    ) {
+                        return true;
+                    }
+
+                    if (
                         examScore !== null &&
                         examScore !== undefined
                     ) {

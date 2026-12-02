@@ -239,11 +239,42 @@ export const useTechnicalEvaluation = ({
                 return;
             }
 
+            const savedEvaluation =
+                candidate.validation
+                    ?.personnelCandidateTechnicalEvaluation;
+
+            const savedExamScore =
+                savedEvaluation?.examScore;
+
+            // Si el examen ya está guardado y no se cambió la nota ni el PDF, no se vuelve a enviar.
+            const isSavedExamUnchanged =
+                savedExamScore !== null &&
+                savedExamScore !== undefined &&
+                technicalEvaluationForm.examScore ===
+                Number(savedExamScore) &&
+                !technicalEvaluationForm.examEvidenceFile;
+
+            const dataToSave:
+                CandidateTechnicalEvaluationForm = {
+                ...technicalEvaluationForm,
+                examScore:
+                    isSavedExamUnchanged
+                        ? null
+                        : technicalEvaluationForm.examScore,
+            };
+
             try {
                 await candidateTechnicalEvaluationSchema.validate(
-                    technicalEvaluationForm,
+                    dataToSave,
                     {
                         abortEarly: false,
+                        context: {
+                            // Si ya hay un PDF guardado, no es obligatorio adjuntar otro.
+                            hasSavedExamEvidence:
+                                Boolean(
+                                    savedEvaluation?.examEvidenceFileUrl
+                                ),
+                        },
                     }
                 );
 
@@ -260,35 +291,35 @@ export const useTechnicalEvaluation = ({
                 const formData = new FormData();
 
                 if (
-                    technicalEvaluationForm.interviewScore !==
+                    dataToSave.interviewScore !==
                     null
                 ) {
                     formData.append(
                         "interviewScore",
                         String(
-                            technicalEvaluationForm.interviewScore
+                            dataToSave.interviewScore
                         )
                     );
                 }
 
                 if (
-                    technicalEvaluationForm.examScore !==
+                    dataToSave.examScore !==
                     null
                 ) {
                     formData.append(
                         "examScore",
                         String(
-                            technicalEvaluationForm.examScore
+                            dataToSave.examScore
                         )
                     );
                 }
 
                 if (
-                    technicalEvaluationForm.examEvidenceFile
+                    dataToSave.examEvidenceFile
                 ) {
                     formData.append(
                         "file",
-                        technicalEvaluationForm.examEvidenceFile
+                        dataToSave.examEvidenceFile
                     );
                 }
 
