@@ -82,9 +82,33 @@ export const createPersonnelHiringConfirmation = async (
     requisitionId: number,
     data: CreatePersonnelHiringConfirmationData
 ): Promise<CreatePersonnelHiringConfirmationResponse> => {
+    const formData = new FormData();
+
+    formData.append("contractType", data.contractType);
+    formData.append("approvedSalary", String(data.approvedSalary));
+
+    if (data.directContractType) {
+        formData.append("directContractType", data.directContractType);
+    }
+
+    if (data.contractDurationMonths) {
+        formData.append(
+            "contractDurationMonths",
+            String(data.contractDurationMonths)
+        );
+    }
+
+    if (data.internContractType) {
+        formData.append("internContractType", data.internContractType);
+    }
+
+    if (data.changeSupportFile) {
+        formData.append("file", data.changeSupportFile);
+    }
+
     const response = await api.post<CreatePersonnelHiringConfirmationResponse>(
         `/human-talent/requisitions/${requisitionId}/hiring-confirmation`,
-        data
+        formData
     );
 
     return response.data;

@@ -61,6 +61,9 @@ const PersonnelRequisitions = () => {
         openCreateHiringDialog,
         closeCreateHiringDialog,
         handleHiringFormChange,
+        hasHiringChanges,
+        hiringSupportFile,
+        setHiringSupportFile,
         isHiringFormValid,
         confirmCreateHiringConfirmation,
 
@@ -530,6 +533,9 @@ const PersonnelRequisitions = () => {
                 requisition={selectedHiringRequisition}
                 form={hiringForm}
                 isValid={isHiringFormValid()}
+                hasChanges={hasHiringChanges()}
+                supportFile={hiringSupportFile}
+                onSupportFileChange={setHiringSupportFile}
                 onChange={handleHiringFormChange}
                 onClose={closeCreateHiringDialog}
                 onConfirm={confirmCreateHiringConfirmation}

@@ -84,12 +84,15 @@
 3. Cuando una requisición está en estado PENDIENTE_CONFIRMACION_TALENTO_HUMANO, se muestra el botón Confirmar contratación.
 4. El usuario abre el modal PersonnelHiringConfirmationDialog.
 5. El modal muestra los datos base de la requisición y permite confirmar el tipo de contrato y salario aprobado.
-6. El hook valida que los campos requeridos estén completos.
-7. usePersonnelRequisitions envía la confirmación al backend mediante createPersonnelHiringConfirmation().
-8. El backend guarda la confirmación de contratación.
-9. El backend registra automáticamente la aprobación del Analista de Talento Humano.
-10. El backend notifica al Jefe de Talento Humano.
-11. El frontend cierra el modal, recarga el listado y muestra el mensaje de éxito.
+6. El hook compara los datos del formulario con los solicitados en la requisición (tipo de contrato, tipo de contrato directo, duración, tipo de practicante y salario).
+7. Si algún dato cambió, el modal muestra un aviso y el campo para adjuntar el PDF que soporta los cambios. El botón Guardar se habilita solo cuando se adjunta el PDF.
+8. El hook valida que los campos requeridos estén completos.
+9. usePersonnelRequisitions envía la confirmación al backend como form-data mediante createPersonnelHiringConfirmation(). El PDF se envía solo si hay cambios.
+10. El backend guarda la confirmación de contratación y el PDF de soporte.
+11. El backend registra automáticamente la aprobación del Analista de Talento Humano.
+12. El backend notifica al Jefe de Talento Humano.
+13. El frontend cierra el modal, recarga el listado y muestra el mensaje de éxito.
+14. En el detalle de la requisición, el ADMIN, quien registró la confirmación y los aprobadores de Talento Humano ven el PDF de soporte en la sección Confirmación de contratación.
 ```
 
 ---

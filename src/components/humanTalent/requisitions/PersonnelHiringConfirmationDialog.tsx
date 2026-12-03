@@ -12,6 +12,7 @@ import ClearableSelect from "../../common/inputs/ClearableSelect";
 
 import NumberInput from "../../common/inputs/NumberInput";
 import MoneyInput from "../../common/inputs/MoneyInput";
+import FileInput from "../../common/inputs/FileInput";
 
 import {
     contractTypeOptions,
@@ -38,6 +39,11 @@ interface PersonnelHiringConfirmationDialogProps {
     form: HiringConfirmationForm;
     isValid: boolean;
 
+    hasChanges: boolean;
+
+    supportFile: File | null;
+    onSupportFileChange: (file: File | null) => void;
+
     onChange: (
         field: keyof HiringConfirmationForm,
         value: string
@@ -54,6 +60,9 @@ const PersonnelHiringConfirmationDialog = ({
     requisition,
     form,
     isValid,
+    hasChanges,
+    supportFile,
+    onSupportFileChange,
     onChange,
     onClose,
     onConfirm,
@@ -189,6 +198,29 @@ const PersonnelHiringConfirmationDialog = ({
                             )
                         }
                     />
+
+                    {hasChanges && (
+                        <>
+                            <Alert severity="warning">
+                                Los datos de contratación son distintos a los
+                                solicitados en la requisición. Adjunte un PDF
+                                que soporte los cambios.
+                            </Alert>
+
+                            <FileInput
+                                label="Soporte de los cambios"
+                                value={supportFile}
+                                accept=".pdf,application/pdf"
+                                required
+                                disabled={loading}
+                                hint="Adjunte el archivo PDF que soporta los cambios. Máximo 5 MB."
+                                onChange={onSupportFileChange}
+                                onRemove={() =>
+                                    onSupportFileChange(null)
+                                }
+                            />
+                        </>
+                    )}
                 </Box>
             </DialogContent>
 

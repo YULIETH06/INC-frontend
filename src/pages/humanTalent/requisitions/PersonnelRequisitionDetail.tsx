@@ -17,9 +17,11 @@ import SectionCard from "../../../components/common/SectionCard";
 
 import PersonnelApprovalCard from "../../../components/humanTalent/requisitions/PersonnelApprovalCard";
 import InfoItem from "../../../components/common/InfoItem";
+import FilePreviewCard from "../../../components/common/FilePreviewCard";
 import PersonnelRequisitionStatusBadge from "../../../components/humanTalent/requisitions/PersonnelRequisitionStatusBadge";
 
 import { usePersonnelRequisitionDetail } from "../../../hooks/humanTalent/requisitions/usePersonnelRequisitionDetail";
+import { useAuth } from "../../../context/AuthContext";
 
 import {
     contractTypeOptions,
@@ -52,6 +54,9 @@ const PersonnelRequisitionDetail = () => {
     } = usePersonnelRequisitionDetail(
         requisitionId
     );
+
+    // Usuario autenticado, para saber si puede ver el soporte de cambios.
+    const { user } = useAuth();
 
     // Regresa al listado general de requisiciones.
     const handleRequisitions = () => {
@@ -116,6 +121,21 @@ const PersonnelRequisitionDetail = () => {
             requisition
                 .hiringConfirmation
                 ?.approvals
+        );
+
+    // El PDF de soporte de cambios lo ven el ADMIN y Talento Humano:
+    // quien registró la confirmación y los aprobadores de su flujo.
+    const canViewChangeSupport =
+        !!user &&
+        !!requisition.hiringConfirmation &&
+        (
+            user.role === "ADMIN" ||
+            requisition.hiringConfirmation.createdById ===
+            user.id ||
+            !!requisition.hiringConfirmation.approvals?.some(
+                (approval) =>
+                    approval.approverUserId === user.id
+            )
         );
 
     return (
@@ -388,6 +408,38 @@ const PersonnelRequisitionDetail = () => {
                                 )}
                             />
                         </Box>
+
+                        {canViewChangeSupport &&
+                            requisition.hiringConfirmation
+                                .changeSupportFileUrl && (
+                                <Box
+                                    sx={{
+                                        mt: 2,
+                                    }}
+                                >
+                                    <FilePreviewCard
+                                        fileName={
+                                            requisition
+                                                .hiringConfirmation
+                                                .changeSupportOriginalName ??
+                                            undefined
+                                        }
+                                        fileUrl={
+                                            requisition
+                                                .hiringConfirmation
+                                                .changeSupportFileUrl
+                                        }
+                                        fileSize={
+                                            requisition
+                                                .hiringConfirmation
+                                                .changeSupportFileSize
+                                        }
+                                        label="Soporte de los cambios"
+                                        buttonLabel="Ver soporte"
+                                        buttonTooltip="Ver el PDF que soporta los cambios frente a la requisición"
+                                    />
+                                </Box>
+                            )}
                     </SectionCard>
                 )}
 

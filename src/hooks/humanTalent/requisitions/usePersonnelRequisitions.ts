@@ -87,6 +87,10 @@ export const usePersonnelRequisitions = () => {
     // Formulario de confirmación de contratación.
     const [hiringForm, setHiringForm] = useState(initialHiringForm);
 
+    // PDF que soporta los cambios frente a la requisición.
+    const [hiringSupportFile, setHiringSupportFile] =
+        useState<File | null>(null);
+
     // Controla el modal de decisión para aprobar o rechazar.
     const [decisionDialog, setDecisionDialog] = useState<DecisionDialogState>({
         open: false,
@@ -231,6 +235,7 @@ export const usePersonnelRequisitions = () => {
         setOpenHiringDialog(false);
         setSelectedHiringRequisition(null);
         setHiringForm(initialHiringForm);
+        setHiringSupportFile(null);
     };
 
     // Cierra el modal de confirmación de contratación.
@@ -273,10 +278,59 @@ export const usePersonnelRequisitions = () => {
     };
 
 
+    // Revisa si algún dato de la confirmación es distinto a lo que pidió el jefe
+    // en la requisición. Si hay cambios, se debe adjuntar un PDF que los soporte.
+    const hasHiringChanges = () => {
+        const requisition = selectedHiringRequisition;
+
+        if (!requisition) return false;
+
+        const isDirect = hiringForm.contractType === "DIRECTO";
+
+        const needsDuration =
+            hiringForm.contractType === "TEMPORAL" ||
+            (
+                isDirect &&
+                hiringForm.directContractType === "FIJO"
+            );
+
+        const isIntern = hiringForm.contractType === "PRACTICANTE";
+
+        // Valores del formulario, dejando vacío lo que no aplica al tipo de contrato.
+        const formDirectContractType =
+            isDirect ? hiringForm.directContractType : "";
+
+        const formDurationMonths =
+            needsDuration && hiringForm.contractDurationMonths
+                ? Number(hiringForm.contractDurationMonths)
+                : null;
+
+        const formInternContractType =
+            isIntern ? hiringForm.internContractType : "";
+
+        return (
+            hiringForm.contractType !==
+            (requisition.contractType || "") ||
+            formDirectContractType !==
+            (requisition.directContractType || "") ||
+            formDurationMonths !==
+            (requisition.contractDurationMonths || null) ||
+            formInternContractType !==
+            (requisition.internContractType || "") ||
+            Number(cleanNumberInput(hiringForm.approvedSalary)) !==
+            Number(requisition.proposedSalary)
+        );
+    };
+
     // Valida si el formulario de confirmación está listo para enviar.
     const isHiringFormValid = () => {
         if (!hiringForm.contractType) return false;
         if (!cleanNumberInput(hiringForm.approvedSalary)) return false;
+
+        // Si hay cambios frente a la requisición, el PDF es obligatorio.
+        if (hasHiringChanges() && !hiringSupportFile) {
+            return false;
+        }
 
         if (
             hiringForm.contractType === "DIRECTO" &&
@@ -341,6 +395,11 @@ export const usePersonnelRequisitions = () => {
                     approvedSalary: Number(
                         cleanNumberInput(hiringForm.approvedSalary)
                     ),
+
+                    // El PDF solo se envía si hay cambios frente a la requisición.
+                    changeSupportFile: hasHiringChanges()
+                        ? hiringSupportFile
+                        : null,
                 }
             );
 
@@ -565,6 +624,8 @@ export const usePersonnelRequisitions = () => {
         openHiringDialog,
         selectedHiringRequisition,
         hiringForm,
+        hiringSupportFile,
+        setHiringSupportFile,
 
         decisionDialog,
         decisionComment,
@@ -574,6 +635,7 @@ export const usePersonnelRequisitions = () => {
         openCreateHiringDialog,
         closeCreateHiringDialog,
         handleHiringFormChange,
+        hasHiringChanges,
         isHiringFormValid,
         confirmCreateHiringConfirmation,
         handleHiringConfirmationDecision,

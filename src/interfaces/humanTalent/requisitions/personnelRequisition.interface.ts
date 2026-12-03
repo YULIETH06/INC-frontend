@@ -1,4 +1,3 @@
-
 import type { City } from "../../common/city.interface";
 import type { IdentificationType } from "../../common/identificationType.interface";
 import type {
@@ -171,6 +170,13 @@ export interface PersonnelHiringConfirmation {
     approvedSalary: string;
     status: HiringConfirmationStatus;
 
+    changeSupportOriginalName: string | null;
+    changeSupportFileName: string | null;
+    changeSupportFileUrl: string | null;
+    changeSupportMimeType: string | null;
+    changeSupportFileSize: number | null;
+    changeSupportUploadedAt: string | null;
+
     createdById: number;
     createdBy?: RequisitionUser;
 
@@ -307,6 +313,7 @@ export interface CreatePersonnelHiringConfirmationData {
     contractDurationMonths: number | null;
     internContractType: InternContractType | null;
     approvedSalary: number;
+    changeSupportFile: File | null;
 }
 
 // Datos enviados al backend para aprobar, rechazar o cancelar una confirmación de contratación.
