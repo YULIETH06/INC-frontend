@@ -92,7 +92,7 @@
 11. El backend registra automáticamente la aprobación del Analista de Talento Humano.
 12. El backend notifica al Jefe de Talento Humano.
 13. El frontend cierra el modal, recarga el listado y muestra el mensaje de éxito.
-14. En el detalle de la requisición, el ADMIN, quien registró la confirmación y los aprobadores de Talento Humano ven el PDF de soporte en la sección Confirmación de contratación.
+14. En el detalle de la requisición, el ADMIN y los usuarios con algún cargo activo del flujo de Talento Humano de la confirmación ven el PDF de soporte en la sección Confirmación de contratación.
 ```
 
 ---

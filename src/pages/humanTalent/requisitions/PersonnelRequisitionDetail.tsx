@@ -123,18 +123,18 @@ const PersonnelRequisitionDetail = () => {
                 ?.approvals
         );
 
-    // El PDF de soporte de cambios lo ven el ADMIN y Talento Humano:
-    // quien registró la confirmación y los aprobadores de su flujo.
+    // El PDF de soporte de cambios lo ven el ADMIN y quienes tienen hoy
+    // alguno de los cargos del flujo de Talento Humano de esta confirmación.
     const canViewChangeSupport =
         !!user &&
         !!requisition.hiringConfirmation &&
         (
             user.role === "ADMIN" ||
-            requisition.hiringConfirmation.createdById ===
-            user.id ||
-            !!requisition.hiringConfirmation.approvals?.some(
-                (approval) =>
-                    approval.approverUserId === user.id
+            !!user.positions?.some((position) =>
+                requisition.hiringConfirmation?.approvals?.some(
+                    (approval) =>
+                        approval.approverPositionId === position.id
+                )
             )
         );
 
