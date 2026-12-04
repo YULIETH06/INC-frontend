@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useState } from "react";
 
 import {
     createPersonnelHiringConfirmation,
@@ -8,6 +8,7 @@ import {
 } from /*  */"../../../services/humanTalent/requisitions/personnelRequisitionService";
 
 import { getErrorMessage } from "../../../utils/common/getErrorMessage";
+import { usePaginatedList } from "../../common/usePaginatedList";
 
 import {
     cleanNumberInput,
@@ -20,6 +21,7 @@ import type {
     DirectContractType,
     InternContractType,
     PersonnelRequisition,
+    PersonnelRequisitionListFilters,
 } from "../../../interfaces/humanTalent/requisitions/personnelRequisition.interface";
 import type { MessageType } from "../../../interfaces/common/message.interface";
 
@@ -47,15 +49,10 @@ interface DecisionDialogState {
 }
 
 // Hook encargado de manejar el listado, decisiones y confirmación de contratación.
-export const usePersonnelRequisitions = () => {
-    // Listado de requisiciones de personal.
-    const [requisitions, setRequisitions] = useState<PersonnelRequisition[]>(
-        []
-    );
-
-    // Controla la carga inicial del listado.
-    const [loading, setLoading] = useState(false);
-
+// Las requisiciones se cargan por bloques según los filtros recibidos.
+export const usePersonnelRequisitions = (
+    filters: PersonnelRequisitionListFilters
+) => {
     // Controla el envío de una decisión o confirmación.
     const [loadingDecision, setLoadingDecision] = useState(false);
 
@@ -63,9 +60,6 @@ export const usePersonnelRequisitions = () => {
     const [selectedRequisitionId, setSelectedRequisitionId] = useState<
         number | null
     >(null);
-
-    // Error exclusivo al consultar el listado de requisiciones mediante GET.
-    const [loadError, setLoadError] = useState("");
 
     // Mensaje mostrado en el CustomSnackbar.
     const [message, setMessage] = useState("");
@@ -144,28 +138,35 @@ export const usePersonnelRequisitions = () => {
         setOpenMessage(true);
     };
 
-    // Carga el listado de requisiciones.
-    const loadRequisitions = async () => {
-        try {
-            setLoading(true);
-            setLoadError("");
+    // Listado de requisiciones cargado por bloques con los filtros actuales.
+    // loadRequisitions vuelve a cargar desde el primer bloque.
+    const {
+        items: requisitions,
+        total,
+        hasMore,
+        loading,
+        loadingMore,
+        error: loadError,
+        reload: loadRequisitions,
+        loadMore: loadMoreRequisitions,
+    } = usePaginatedList<PersonnelRequisition>({
+        fetchPage: async (cursor) => {
+            const response = await getPersonnelRequisitions({
+                ...filters,
+                cursor,
+            });
 
-            const response = await getPersonnelRequisitions();
-
-            setRequisitions(response.requisitions);
-        } catch (error: unknown) {
-            console.error(error);
-
-            setLoadError(
-                getErrorMessage(
-                    error,
-                    "Error al cargar las requisiciones de personal."
-                )
-            );
-        } finally {
-            setLoading(false);
-        }
-    };
+            return {
+                items: response.requisitions,
+                total: response.total,
+                hasMore: response.hasMore,
+                nextCursor: response.nextCursor,
+            };
+        },
+        reloadKey: JSON.stringify(filters),
+        errorMessage: "Error al cargar las requisiciones de personal.",
+        onLoadMoreError: (text) => showMessage(text, "error"),
+    });
 
     // Registra una decisión sobre una requisición.
     const handleDecision = async (
@@ -604,13 +605,12 @@ export const usePersonnelRequisitions = () => {
         setOpenMessage(false);
     };
 
-    // Carga las requisiciones al iniciar el hook.
-    useEffect(() => {
-        loadRequisitions();
-    }, []);
-
     return {
         requisitions,
+        total,
+        hasMore,
+        loadingMore,
+        loadMoreRequisitions,
 
         loading,
         loadingDecision,
