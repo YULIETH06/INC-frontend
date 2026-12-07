@@ -9,6 +9,8 @@ interface UseInfiniteScrollParams {
 
     // Función que carga el siguiente bloque.
     onLoadMore: () => void;
+
+    root?: HTMLElement | null;
 }
 
 // Carga el siguiente bloque cuando el usuario llega al final de la lista.
@@ -18,6 +20,7 @@ export const useInfiniteScroll = ({
     hasMore,
     loading,
     onLoadMore,
+    root,
 }: UseInfiniteScrollParams) => {
     const observerRef = useRef<IntersectionObserver | null>(null);
 
@@ -32,7 +35,7 @@ export const useInfiniteScroll = ({
         (node: HTMLElement | null) => {
             observerRef.current?.disconnect();
 
-            if (!node || !hasMore || loading) {
+            if (!node || !hasMore || loading || root === null) {
                 return;
             }
 
@@ -43,6 +46,9 @@ export const useInfiniteScroll = ({
                     }
                 },
                 {
+                    // Contenedor que se vigila. Sin root, se usa la página.
+                    root: root ?? null,
+
                     // Empieza a cargar un poco antes de llegar al final.
                     rootMargin: "200px",
                 }
@@ -50,7 +56,7 @@ export const useInfiniteScroll = ({
 
             observerRef.current.observe(node);
         },
-        [hasMore, loading]
+        [hasMore, loading, root]
     );
 
     // Detiene la observación cuando se cierra la pantalla.

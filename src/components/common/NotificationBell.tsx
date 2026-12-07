@@ -45,11 +45,18 @@ const NotificationBell = () => {
 
     const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
 
+    // Lista del menú. Tiene su propia barra de desplazamiento,
+    // por eso se le indica a useInfiniteScroll que vigile esta lista
+    // y no el desplazamiento de la página.
+    const [listElement, setListElement] =
+        useState<HTMLElement | null>(null);
+
     // Carga el siguiente bloque al llegar al final de la lista.
     const sentinelRef = useInfiniteScroll({
         hasMore,
         loading: loading || loadingMore,
         onLoadMore: loadMoreNotifications,
+        root: listElement,
     });
 
     const open = Boolean(anchorEl);
@@ -412,7 +419,11 @@ const NotificationBell = () => {
                             </Typography>
                         </Box>
                     ) : (
-                        <List disablePadding sx={style.list}>
+                        <List
+                            ref={setListElement}
+                            disablePadding
+                            sx={style.list}
+                        >
                             {notifications.map((notification) => {
                                 const isUnread = !notification.isRead;
 
@@ -475,7 +486,7 @@ const NotificationBell = () => {
                                 );
                             })}
 
-                            {/* Al aparecer en pantalla, carga el siguiente bloque. */}
+                            {/* Al aparecer dentro de la lista, carga el siguiente bloque. */}
                             <Box ref={sentinelRef} />
 
                             {loadingMore && (

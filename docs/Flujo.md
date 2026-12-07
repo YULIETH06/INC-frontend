@@ -6,7 +6,7 @@
 3. Cuando existen token y usuario, AuthContext conecta Socket.IO.
 4. NotificationBell usa useNotifications.
 5. useNotifications carga por HTTP el primer bloque de notificaciones (20) con usePaginatedList y el contador de no leídas.
-6. Al bajar hasta el final del menú, useInfiniteScroll pide el siguiente bloque.
+6. Al bajar hasta el final de la lista del menú, useInfiniteScroll pide el siguiente bloque. Como el menú tiene su propia barra de desplazamiento, se le indica que vigile esa lista (root) y no el desplazamiento de la página.
 7. Al cambiar a la pestaña "No leídas", la lista vuelve a cargar desde el primer bloque pidiendo solo las no leídas al backend.
 8. La pestaña "Todos" muestra el total de notificaciones y "No leídas" muestra el contador de no leídas.
 9. useNotifications escucha el evento new_notification por Socket.IO.
