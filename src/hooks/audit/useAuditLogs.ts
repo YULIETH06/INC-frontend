@@ -1,8 +1,13 @@
 import {
     useCallback,
     useEffect,
+    useRef,
     useState,
 } from "react";
+
+import {
+    useDebouncedValue,
+} from "../common/useDebouncedValue";
 
 import type {
     AuditLog,
@@ -41,10 +46,24 @@ export const useAuditLogs = () => {
     const [dateFrom, setDateFrom] = useState("");
     const [dateTo, setDateTo] = useState("");
 
+    // Texto del buscador.
+    const [searchTerm, setSearchTerm] = useState("");
+
+    // Espera a que el usuario deje de escribir antes de buscar.
+    const debouncedSearch = useDebouncedValue(searchTerm.trim());
+
+    // Página actual de la tabla (la tabla de MUI empieza en 0)
+    // y cantidad de registros por página.
+    const [page, setPage] = useState(0);
+    const [rowsPerPage, setRowsPerPage] = useState(10);
+
     // Resultado de la consulta.
     const [logs, setLogs] = useState<AuditLog[]>([]);
     const [total, setTotal] = useState(0);
-    const [limit, setLimit] = useState(0);
+
+    // Número de la última consulta enviada.
+    // Sirve para ignorar respuestas viejas cuando se cambia de página o filtro rápido.
+    const requestIdRef = useRef(0);
 
     const [loading, setLoading] = useState(true);
     const [refreshing, setRefreshing] = useState(false);
@@ -54,8 +73,10 @@ export const useAuditLogs = () => {
     const [users, setUsers] = useState<User[]>([]);
     const [loadingUsers, setLoadingUsers] = useState(false);
 
-    // Consulta la auditoría con la pestaña y los filtros actuales.
+    // Consulta la página actual de la auditoría con la pestaña y los filtros actuales.
     const loadLogs = useCallback(async () => {
+        const requestId = ++requestIdRef.current;
+
         try {
             setRefreshing(true);
             setError("");
@@ -69,14 +90,25 @@ export const useAuditLogs = () => {
                 actorUserId: userFilter
                     ? Number(userFilter)
                     : undefined,
+                search: debouncedSearch || undefined,
                 dateFrom: dateFrom || undefined,
                 dateTo: dateTo || undefined,
+                page: page + 1,
+                pageSize: rowsPerPage,
             });
+
+            // Si mientras tanto se envió otra consulta, se ignora esta respuesta.
+            if (requestId !== requestIdRef.current) {
+                return;
+            }
 
             setLogs(data.logs);
             setTotal(data.total);
-            setLimit(data.limit);
         } catch (error) {
+            if (requestId !== requestIdRef.current) {
+                return;
+            }
+
             console.error(error);
 
             setError(
@@ -86,18 +118,23 @@ export const useAuditLogs = () => {
                 )
             );
         } finally {
-            setLoading(false);
-            setRefreshing(false);
+            if (requestId === requestIdRef.current) {
+                setLoading(false);
+                setRefreshing(false);
+            }
         }
     }, [
         moduleTab,
         actionFilter,
         userFilter,
+        debouncedSearch,
         dateFrom,
         dateTo,
+        page,
+        rowsPerPage,
     ]);
 
-    // Consulta de nuevo cada vez que cambia la pestaña o un filtro.
+    // Consulta de nuevo cada vez que cambia la pestaña, un filtro, la búsqueda o la página.
     useEffect(() => {
         loadLogs();
     }, [loadLogs]);
@@ -121,13 +158,33 @@ export const useAuditLogs = () => {
         loadUsers();
     }, []);
 
-    // Cambia de pestaña. El filtro de acción se limpia,
-    // porque cada módulo tiene acciones distintas.
+    // Al terminar de escribir en el buscador, vuelve a la primera página.
+    useEffect(() => {
+        setPage(0);
+    }, [debouncedSearch]);
+
+    // Cambia de pestaña y vuelve a la primera página.
+    // El filtro de acción se limpia, porque cada módulo tiene acciones distintas.
     const changeModuleTab = (
         value: AuditModuleTab
     ) => {
         setModuleTab(value);
         setActionFilter("");
+        setPage(0);
+    };
+
+    // Cambia un filtro y vuelve a la primera página.
+    const changeFilter =
+        (setter: (value: string) => void) =>
+            (value: string) => {
+                setter(value);
+                setPage(0);
+            };
+
+    // Cambia la cantidad de registros por página y vuelve a la primera página.
+    const changeRowsPerPage = (value: number) => {
+        setRowsPerPage(value);
+        setPage(0);
     };
 
     // Limpia todos los filtros, sin cambiar la pestaña.
@@ -136,6 +193,7 @@ export const useAuditLogs = () => {
         setUserFilter("");
         setDateFrom("");
         setDateTo("");
+        setPage(0);
     };
 
     // Indica si hay algún filtro aplicado.
@@ -153,9 +211,13 @@ export const useAuditLogs = () => {
         dateTo,
         hasActiveFilters,
 
+        searchTerm,
+        debouncedSearch,
+        page,
+        rowsPerPage,
+
         logs,
         total,
-        limit,
         loading,
         refreshing,
         error,
@@ -165,10 +227,13 @@ export const useAuditLogs = () => {
 
         loadLogs,
         changeModuleTab,
-        setActionFilter,
-        setUserFilter,
-        setDateFrom,
-        setDateTo,
+        setActionFilter: changeFilter(setActionFilter),
+        setUserFilter: changeFilter(setUserFilter),
+        setDateFrom: changeFilter(setDateFrom),
+        setDateTo: changeFilter(setDateTo),
+        setSearchTerm,
+        setPage,
+        changeRowsPerPage,
         clearFilters,
     };
 };
