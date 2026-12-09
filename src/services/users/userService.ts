@@ -8,18 +8,33 @@ import type {
   ResetUserPasswordData,
   User,
   UserAccountResponse,
+  UserListParams,
+  UserOption,
   UserRole,
+  UsersResponse,
 } from "../../interfaces/users/user.interface";
 
-// Obtiene todos los usuarios del sistema. Endpoint usado por ADMIN.
-export const getAllUsers = async (): Promise<{
+// Obtiene una página de la tabla de usuarios. Endpoint usado por ADMIN.
+export const getAllUsers = async (
+  params: UserListParams = {}
+): Promise<UsersResponse> => {
+  const response = await api.get<UsersResponse>("/users", {
+    params,
+  });
+
+  return response.data;
+};
+
+// Obtiene la lista corta de todos los usuarios (id, nombre y correo)
+// para las listas desplegables. Endpoint usado por ADMIN.
+export const getUserOptions = async (): Promise<{
   message: string;
-  users: User[];
+  users: UserOption[];
 }> => {
   const response = await api.get<{
     message: string;
-    users: User[];
-  }>("/users");
+    users: UserOption[];
+  }>("/users/options");
 
   return response.data;
 };

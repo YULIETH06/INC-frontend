@@ -1,14 +1,19 @@
 import api from "../../api/axios";
 import type {
+    NotificationListParams,
     MarkAllNotificationsAsReadResponse,
     MarkNotificationAsReadResponse,
     NotificationsResponse,
     UnreadNotificationsCountResponse,
 } from "../../interfaces/notifications/notification.interface";
 
-// Obtiene las notificaciones del usuario autenticado
-export const getNotifications = async () => {
-    const { data } = await api.get<NotificationsResponse>("/notifications");
+// Obtiene un bloque de las notificaciones del usuario autenticado
+export const getNotifications = async (
+    params: NotificationListParams = {}
+) => {
+    const { data } = await api.get<NotificationsResponse>("/notifications", {
+        params,
+    });
 
     return data;
 };

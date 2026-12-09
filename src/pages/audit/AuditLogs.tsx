@@ -1,6 +1,5 @@
 import {
     useMemo,
-    useState,
 } from "react";
 
 import {
@@ -80,6 +79,11 @@ const AuditLogs = () => {
         dateTo,
         hasActiveFilters,
 
+        searchTerm,
+        debouncedSearch,
+        page,
+        rowsPerPage,
+
         logs,
         total,
         loading,
@@ -95,12 +99,11 @@ const AuditLogs = () => {
         setUserFilter,
         setDateFrom,
         setDateTo,
+        setSearchTerm,
+        setPage,
+        changeRowsPerPage,
         clearFilters,
     } = useAuditLogs();
-
-    const [page, setPage] = useState(0);
-    const [rowsPerPage, setRowsPerPage] = useState(10);
-    const [searchTerm, setSearchTerm] = useState("");
 
     // Opciones del filtro "Usuario".
     const userOptions = useMemo(
@@ -119,6 +122,7 @@ const AuditLogs = () => {
     );
 
     // Cambia la página actual de la tabla.
+    // El hook vuelve a consultar al backend con la nueva página.
     const handleChangePage = (
         _event: unknown,
         newPage: number
@@ -130,59 +134,8 @@ const AuditLogs = () => {
     const handleChangeRowsPerPage = (
         event: React.ChangeEvent<HTMLInputElement>
     ) => {
-        setRowsPerPage(Number(event.target.value));
-        setPage(0);
+        changeRowsPerPage(Number(event.target.value));
     };
-
-    // Cada cambio de pestaña, búsqueda o filtro regresa a la primera página.
-    const handleModuleTabChange = (
-        value: AuditModuleTab
-    ) => {
-        changeModuleTab(value);
-        setPage(0);
-    };
-
-    const handleSearchChange = (
-        value: string
-    ) => {
-        setSearchTerm(value);
-        setPage(0);
-    };
-
-    const handleFilterChange =
-        (setter: (value: string) => void) =>
-            (value: string) => {
-                setter(value);
-                setPage(0);
-            };
-
-    const handleClearFilters = () => {
-        clearFilters();
-        setPage(0);
-    };
-
-    // Busca dentro de los registros consultados.
-    const filteredLogs = useMemo(() => {
-        const normalizedSearch =
-            searchTerm.toLowerCase().trim();
-
-        if (!normalizedSearch) {
-            return logs;
-        }
-
-        return logs.filter((log) =>
-            [
-                log.actorName ?? "",
-                log.actorEmail ?? "",
-                log.description,
-                getAuditActionLabel(log.action),
-            ].some((text) =>
-                text
-                    .toLowerCase()
-                    .includes(normalizedSearch)
-            )
-        );
-    }, [logs, searchTerm]);
 
     // Columnas de la tabla. "Módulo" solo aparece en la pestaña "Todos".
     const columns: DataTableColumn<AuditLog>[] = [
@@ -284,7 +237,7 @@ const AuditLogs = () => {
                 <ViewToggleButtons
                     value={moduleTab}
                     options={moduleTabOptions}
-                    onChange={handleModuleTabChange}
+                    onChange={changeModuleTab}
                 />
             </Box>
 
@@ -299,27 +252,14 @@ const AuditLogs = () => {
                 </Alert>
             )}
 
-            {/* Aviso cuando hay más registros de los que se muestran. */}
-            {total > logs.length && (
-                <Alert
-                    severity="info"
-                    sx={{
-                        marginBottom: "16px",
-                    }}
-                >
-                    Se muestran los {logs.length} registros más recientes de {total}.
-                    Usa los filtros para acotar la búsqueda.
-                </Alert>
-            )}
-
             <DataTable
                 title="Auditoría"
                 subtitle="Registro de las acciones realizadas en el sistema."
                 actions={
                     <ListToolbar
                         searchValue={searchTerm}
-                        onSearchChange={handleSearchChange}
-                        searchPlaceholder="Buscar usuario, acción o descripción"
+                        onSearchChange={setSearchTerm}
+                        searchPlaceholder="Buscar usuario o descripción"
                         searchTooltip="Buscar en la auditoría"
                         filterActive={hasActiveFilters}
                         filterTitle="Filtrar auditoría"
@@ -330,7 +270,7 @@ const AuditLogs = () => {
                                     label="Usuario"
                                     value={userFilter}
                                     options={userOptions}
-                                    onChange={handleFilterChange(setUserFilter)}
+                                    onChange={setUserFilter}
                                     size="small"
                                     loading={loadingUsers}
                                     placeholder="Todos los usuarios"
@@ -340,7 +280,7 @@ const AuditLogs = () => {
                                     label="Acción"
                                     value={actionFilter}
                                     options={actionOptions}
-                                    onChange={handleFilterChange(setActionFilter)}
+                                    onChange={setActionFilter}
                                     size="small"
                                     placeholder="Todas las acciones"
                                 />
@@ -349,7 +289,7 @@ const AuditLogs = () => {
                                     <DateInput
                                         label="Desde"
                                         value={dateFrom}
-                                        onChange={handleFilterChange(setDateFrom)}
+                                        onChange={setDateFrom}
                                         maxDate={dateTo || undefined}
                                         sx={filterStyles.filterDateInput}
                                     />
@@ -357,7 +297,7 @@ const AuditLogs = () => {
                                     <DateInput
                                         label="Hasta"
                                         value={dateTo}
-                                        onChange={handleFilterChange(setDateTo)}
+                                        onChange={setDateTo}
                                         minDate={dateFrom || undefined}
                                         sx={filterStyles.filterDateInput}
                                     />
@@ -367,7 +307,7 @@ const AuditLogs = () => {
                                     actionType="clear"
                                     fullWidth
                                     variant="text"
-                                    onClick={handleClearFilters}
+                                    onClick={clearFilters}
                                     disabled={!hasActiveFilters}
                                     sx={filterStyles.clearFilterButton}
                                 >
@@ -381,14 +321,15 @@ const AuditLogs = () => {
                 }
                 minWidth={900}
                 columns={columns}
-                rows={filteredLogs}
+                rows={logs}
+                totalCount={total}
                 page={page}
                 rowsPerPage={rowsPerPage}
                 onPageChange={handleChangePage}
                 onRowsPerPageChange={handleChangeRowsPerPage}
             />
 
-            {filteredLogs.length === 0 && (
+            {logs.length === 0 && (
                 <Box
                     sx={{
                         marginTop: "16px",
@@ -397,9 +338,9 @@ const AuditLogs = () => {
                     <EmptyState
                         title="No hay registros"
                         description={
-                            logs.length === 0
-                                ? "No hay acciones registradas con la pestaña y los filtros seleccionados."
-                                : "Intenta buscar con otro nombre, acción o descripción."
+                            debouncedSearch
+                                ? "Intenta buscar con otro nombre, correo o descripción."
+                                : "No hay acciones registradas con la pestaña y los filtros seleccionados."
                         }
                     />
                 </Box>

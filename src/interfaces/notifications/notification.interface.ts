@@ -22,7 +22,20 @@ export interface Notification {
 export interface NotificationsResponse {
     message: string;
     notifications: Notification[];
+    total: number;
+    hasMore: boolean;
+    nextCursor: number | null;
 }
+
+// Datos para pedir un bloque de notificaciones.
+export interface NotificationListParams {
+    cursor?: number;
+    limit?: number;
+    unread?: boolean;
+}
+
+// Pestañas del menú de notificaciones.
+export type NotificationCategory = "ALL" | "UNREAD";
 
 // Respuesta al obtener la cantidad de notificaciones no leídas.
 export interface UnreadNotificationsCountResponse {

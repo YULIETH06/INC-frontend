@@ -11,6 +11,7 @@ import EmptyState from "../../../components/common/EmptyState";
 import ConfirmActionDialog from "../../../components/common/ConfirmActionDialog";
 import ListToolbar from "../../../components/common/ListToolbar";
 import ActionButton from "../../../components/common/ActionButton";
+import InfiniteScrollFooter from "../../../components/common/InfiniteScrollFooter";
 
 import ClearableSelect from "../../../components/common/inputs/ClearableSelect";
 import DateInput from "../../../components/common/inputs/DateInput";
@@ -20,6 +21,8 @@ import PersonnelRequisitionListItem from "../../../components/humanTalent/requis
 import PersonnelHiringConfirmationDialog from "../../../components/humanTalent/requisitions/PersonnelHiringConfirmationDialog";
 
 import { usePersonnelRequisitions } from "../../../hooks/humanTalent/requisitions/usePersonnelRequisitions";
+import { useDebouncedValue } from "../../../hooks/common/useDebouncedValue";
+import { useInfiniteScroll } from "../../../hooks/common/useInfiniteScroll";
 import { useAuth } from "../../../context/AuthContext";
 
 import { filterStyles } from "../../../styles/filterStyles";
@@ -27,10 +30,12 @@ import { filterStyles } from "../../../styles/filterStyles";
 import { requisitionStatusOptions } from "../../../data/humanTalentOptions";
 
 import { cleanNumberInput } from "../../../utils/common/numberUtils";
-import { normalizeText } from "../../../utils/common/formatText";
-import { isDateInRange } from "../../../utils/common/dateUtils";
 
-import type { PersonnelRequisition, RequisitionStatus } from "../../..//interfaces/humanTalent/requisitions/personnelRequisition.interface";
+import type {
+    PersonnelRequisition,
+    PersonnelRequisitionListFilters,
+    RequisitionStatus,
+} from "../../../interfaces/humanTalent/requisitions/personnelRequisition.interface";
 
 import { numberRangeSchema } from "../../../validations/common/rangeValidation";
 
@@ -38,51 +43,6 @@ import { numberRangeSchema } from "../../../validations/common/rangeValidation";
 const PersonnelRequisitions = () => {
     const { user } = useAuth();
     const navigate = useNavigate();
-
-    const {
-        requisitions,
-
-        loading,
-        loadingDecision,
-        selectedRequisitionId,
-
-        loadError,
-        message,
-        openMessage,
-        messageSeverity,
-
-        openHiringDialog,
-        selectedHiringRequisition,
-        hiringForm,
-
-        decisionDialog,
-        decisionComment,
-
-        openCreateHiringDialog,
-        closeCreateHiringDialog,
-        handleHiringFormChange,
-        hasHiringChanges,
-        hiringSupportFile,
-        setHiringSupportFile,
-        isHiringFormValid,
-        confirmCreateHiringConfirmation,
-
-        setDecisionComment,
-        openApproveRequisitionDialog,
-        openRejectRequisitionDialog,
-        openApproveHiringConfirmationDialog,
-        openRejectHiringConfirmationDialog,
-        closeDecisionDialog,
-        confirmDecisionDialog,
-
-        getCurrentRequisitionApproval,
-        getCurrentHiringConfirmationApproval,
-        canCreateHiringConfirmation,
-
-        loadRequisitions,
-
-        closeMessage,
-    } = usePersonnelRequisitions();
 
     // Texto utilizado para buscar requisiciones.
     const [
@@ -194,76 +154,99 @@ const PersonnelRequisitions = () => {
 
 
 
-    /*
-     * Búsqueda por área, código de área,
-     * solicitante y ciudad.
-     *
-     * Estado, fecha y salario se manejan
-     * exclusivamente desde sus filtros.
-     */
-    const filteredRequisitions =
-        requisitions.filter((requisition) => {
-            const normalizedSearch =
-                normalizeText(searchTerm);
+    // Espera a que el usuario deje de escribir antes de buscar.
+    const debouncedSearch =
+        useDebouncedValue(
+            searchTerm.trim()
+        );
 
-            const matchesSearch =
-                !normalizedSearch ||
-                normalizeText(
-                    requisition.department?.name
-                ).includes(
-                    normalizedSearch
-                ) ||
-                normalizeText(
-                    requisition.department?.code
-                ).includes(
-                    normalizedSearch
-                ) ||
-                normalizeText(
-                    requisition.createdBy?.name
-                ).includes(
-                    normalizedSearch
-                ) ||
-                normalizeText(
-                    requisition.city?.name
-                ).includes(
-                    normalizedSearch
-                );
+    // Filtros que se envían al backend.
+    // Los valores "ALL" o vacíos no se envían.
+    // El salario solo se envía si el rango es válido.
+    const filters: PersonnelRequisitionListFilters = {
+        search:
+            debouncedSearch ||
+            undefined,
+        status:
+            statusFilter !== "ALL"
+                ? statusFilter
+                : undefined,
+        dateFrom:
+            startDateFilter ||
+            undefined,
+        dateTo:
+            endDateFilter ||
+            undefined,
+        minSalary:
+            !salaryRangeError &&
+                minSalaryFilter
+                ? minSalaryFilter
+                : undefined,
+        maxSalary:
+            !salaryRangeError &&
+                maxSalaryFilter
+                ? maxSalaryFilter
+                : undefined,
+    };
 
-            const matchesStatus =
-                statusFilter ===
-                "ALL" ||
-                requisition.status ===
-                statusFilter;
+    const {
+        requisitions,
+        total,
+        hasMore,
+        loadingMore,
+        loadMoreRequisitions,
 
-            const matchesDate =
-                isDateInRange(
-                    requisition.requestDate,
-                    startDateFilter,
-                    endDateFilter
-                );
+        loading,
+        loadingDecision,
+        selectedRequisitionId,
 
-            const salary =
-                Number(
-                    requisition.proposedSalary
-                );
+        loadError,
+        message,
+        openMessage,
+        messageSeverity,
 
-            const matchesMinSalary =
-                !minSalaryFilter ||
-                salary >=
-                Number(minSalaryFilter);
+        openHiringDialog,
+        selectedHiringRequisition,
+        hiringForm,
 
-            const matchesMaxSalary =
-                !maxSalaryFilter ||
-                salary <=
-                Number(maxSalaryFilter);
+        decisionDialog,
+        decisionComment,
 
-            return (
-                matchesSearch &&
-                matchesStatus &&
-                matchesDate &&
-                matchesMinSalary &&
-                matchesMaxSalary
-            );
+        openCreateHiringDialog,
+        closeCreateHiringDialog,
+        handleHiringFormChange,
+        hasHiringChanges,
+        hiringSupportFile,
+        setHiringSupportFile,
+        isHiringFormValid,
+        confirmCreateHiringConfirmation,
+
+        setDecisionComment,
+        openApproveRequisitionDialog,
+        openRejectRequisitionDialog,
+        openApproveHiringConfirmationDialog,
+        openRejectHiringConfirmationDialog,
+        closeDecisionDialog,
+        confirmDecisionDialog,
+
+        getCurrentRequisitionApproval,
+        getCurrentHiringConfirmationApproval,
+        canCreateHiringConfirmation,
+
+        loadRequisitions,
+
+        closeMessage,
+    } = usePersonnelRequisitions(filters);
+
+    // Carga el siguiente bloque al llegar al final de la lista.
+    const sentinelRef =
+        useInfiniteScroll({
+            hasMore,
+            loading:
+                loading ||
+                loadingMore,
+            onLoadMore:
+                loadMoreRequisitions,
         });
     // Valida si el usuario puede aprobar o rechazar la requisición actual.
     const canDecideRequisition = (requisition: PersonnelRequisition) => {
@@ -454,9 +437,11 @@ const PersonnelRequisitions = () => {
                 >
                     <CircularProgress />
                 </Box>
-            ) : requisitions.length === 0 ? (
+            ) : requisitions.length === 0 &&
+                !hasActiveFilters &&
+                !debouncedSearch ? (
                 <EmptyState title="No hay requisiciones de personal registradas." />
-            ) : filteredRequisitions.length === 0 ? (
+            ) : requisitions.length === 0 ? (
                 <EmptyState
                     title="No se encontraron requisiciones"
                     description="Intenta buscar con otra área, código, solicitante o ciudad, o ajusta los filtros."
@@ -469,7 +454,7 @@ const PersonnelRequisitions = () => {
                         gap: 2,
                     }}
                 >
-                    {filteredRequisitions.map((requisition) => (
+                    {requisitions.map((requisition) => (
                         <PersonnelRequisitionListItem
                             key={requisition.id}
                             requisition={requisition}
@@ -505,6 +490,16 @@ const PersonnelRequisitions = () => {
                         />
                     ))}
                 </Box>
+            )}
+
+            {!loading && (
+                <InfiniteScrollFooter
+                    sentinelRef={sentinelRef}
+                    loadingMore={loadingMore}
+                    hasMore={hasMore}
+                    shownCount={requisitions.length}
+                    total={total}
+                />
             )}
 
             <ConfirmActionDialog

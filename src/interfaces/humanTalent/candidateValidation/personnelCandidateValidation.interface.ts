@@ -95,12 +95,23 @@ export interface PersonnelCandidateValidationListItem {
     CandidateValidationStatus;
 }
 
+// Búsqueda y página que se envían al backend en el listado de candidatos.
+export interface PersonnelCandidateValidationListParams {
+    search?: string;
+    page?: number;
+    pageSize?: number;
+}
+
 // Respuesta del listado de candidatos.
 export interface PersonnelCandidateValidationsResponse {
     message: string;
 
     candidates:
     PersonnelCandidateValidationListItem[];
+
+    total: number;
+    page: number;
+    pageSize: number;
 
     canManageValidation: boolean;
 }

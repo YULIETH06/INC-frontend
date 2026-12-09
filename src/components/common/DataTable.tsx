@@ -30,6 +30,7 @@ interface DataTableProps<T> {
     onPageChange: (_event: unknown, newPage: number) => void;
     onRowsPerPageChange: (event: React.ChangeEvent<HTMLInputElement>) => void;
     minWidth?: number | string;
+    totalCount?: number;
 }
 
 // Muestra una tabla reutilizable con encabezado flotante, acciones y paginación
@@ -44,12 +45,19 @@ const DataTable = <T,>({
     onPageChange,
     onRowsPerPageChange,
     minWidth,
+    totalCount,
 }: DataTableProps<T>) => {
-    // Calcula los registros visibles según la página actual
-    const visibleRows = rows.slice(
-        page * rowsPerPage,
-        page * rowsPerPage + rowsPerPage
-    );
+    // Indica si la paginación la hace el backend.
+    const isServerPagination = totalCount !== undefined;
+
+    // Registros visibles en la página actual.
+    // Con paginación del backend, rows ya es la página actual.
+    const visibleRows = isServerPagination
+        ? rows
+        : rows.slice(
+            page * rowsPerPage,
+            page * rowsPerPage + rowsPerPage
+        );
 
     return (
         <Box>
@@ -192,7 +200,7 @@ const DataTable = <T,>({
                 {/* La paginación queda fuera del scroll para mantenerse siempre visible. */}
                 <TablePagination
                     component="div"
-                    count={rows.length}
+                    count={totalCount ?? rows.length}
                     page={page}
                     onPageChange={onPageChange}
                     rowsPerPage={rowsPerPage}

@@ -338,6 +338,26 @@ export interface DecidePersonnelRequisitionResponse {
 export interface PersonnelRequisitionResponse {
     message: string;
     requisitions: PersonnelRequisition[];
+    total: number;
+    hasMore: boolean;
+    nextCursor: number | null;
+}
+
+// Filtros que se envían al backend para consultar las requisiciones.
+export interface PersonnelRequisitionListFilters {
+    search?: string;
+    status?: RequisitionStatus;
+    dateFrom?: string;
+    dateTo?: string;
+    minSalary?: string;
+    maxSalary?: string;
+}
+
+// Filtros más el cursor para pedir un bloque de requisiciones.
+export interface PersonnelRequisitionListParams
+    extends PersonnelRequisitionListFilters {
+    cursor?: number;
+    limit?: number;
 }
 
 // Respuesta al obtener las áreas activas.

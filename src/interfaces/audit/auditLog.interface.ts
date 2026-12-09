@@ -23,18 +23,22 @@ export interface AuditLog {
     createdAt: string;
 }
 
-// Filtros que se envían al backend.
+// Filtros y página que se envían al backend.
 export interface AuditLogFilters {
     module?: AuditModule;
     action?: string;
     actorUserId?: number;
+    search?: string;
     dateFrom?: string;
     dateTo?: string;
+    page?: number;
+    pageSize?: number;
 }
 
 // Respuesta del backend al consultar la auditoría.
 export interface AuditLogsResponse {
     logs: AuditLog[];
     total: number;
-    limit: number;
+    page: number;
+    pageSize: number;
 }

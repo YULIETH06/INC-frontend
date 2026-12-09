@@ -18,12 +18,12 @@ import {
     Typography,
 } from "@mui/material";
 import { alpha, useTheme } from "@mui/material/styles";
-import { useMemo, useState } from "react";
+import { useState } from "react";
 
 import { useNotifications } from "../../hooks/notifications/useNotifications";
+import { useInfiniteScroll } from "../../hooks/common/useInfiniteScroll";
 import { formatDate } from "../../utils/common/dateUtils";
-
-type NotificationCategory = "ALL" | "UNREAD";
+import type { NotificationCategory } from "../../interfaces/notifications/notification.interface";
 
 // Muestra la campana de notificaciones en el Header.
 const NotificationBell = () => {
@@ -32,16 +32,32 @@ const NotificationBell = () => {
     const {
         notifications,
         unreadCount,
+        allTotal,
+        activeCategory,
+        setActiveCategory,
+        hasMore,
         loading,
+        loadingMore,
+        loadMoreNotifications,
         handleMarkAsRead,
         handleMarkAllAsRead,
     } = useNotifications();
 
     const [anchorEl, setAnchorEl] = useState<null | HTMLElement>(null);
 
-    // Controla la categoría activa del menú.
-    const [activeCategory, setActiveCategory] =
-        useState<NotificationCategory>("ALL");
+    // Lista del menú. Tiene su propia barra de desplazamiento,
+    // por eso se le indica a useInfiniteScroll que vigile esta lista
+    // y no el desplazamiento de la página.
+    const [listElement, setListElement] =
+        useState<HTMLElement | null>(null);
+
+    // Carga el siguiente bloque al llegar al final de la lista.
+    const sentinelRef = useInfiniteScroll({
+        hasMore,
+        loading: loading || loadingMore,
+        onLoadMore: loadMoreNotifications,
+        root: listElement,
+    });
 
     const open = Boolean(anchorEl);
 
@@ -63,20 +79,6 @@ const NotificationBell = () => {
         setActiveCategory(value);
     };
 
-    // Filtra las notificaciones según la categoría seleccionada.
-    const filteredNotifications = useMemo(() => {
-        if (activeCategory === "UNREAD") {
-            return notifications.filter((notification) => !notification.isRead);
-        }
-
-        return notifications;
-    }, [activeCategory, notifications]);
-
-    const totalCount = notifications.length;
-
-    const unreadOnlyCount = notifications.filter(
-        (notification) => !notification.isRead
-    ).length;
 
     const style = {
         bellButton: {
@@ -298,6 +300,12 @@ const NotificationBell = () => {
             color: theme.palette.text.secondary,
         },
 
+        loadingMoreBox: {
+            py: 1,
+            display: "flex",
+            justifyContent: "center",
+        },
+
         itemDate: {
             display: "block",
             mt: 0.65,
@@ -375,13 +383,13 @@ const NotificationBell = () => {
                     >
                         <Tab
                             value="ALL"
-                            label={`Todos (${totalCount})`}
+                            label={`Todos (${allTotal})`}
                             sx={style.tab}
                         />
 
                         <Tab
                             value="UNREAD"
-                            label={`No leídas (${unreadOnlyCount})`}
+                            label={`No leídas (${unreadCount})`}
                             sx={style.tab}
                         />
                     </Tabs>
@@ -392,7 +400,7 @@ const NotificationBell = () => {
                         <Box sx={style.loadingBox}>
                             <CircularProgress size={26} />
                         </Box>
-                    ) : filteredNotifications.length === 0 ? (
+                    ) : notifications.length === 0 ? (
                         <Box sx={style.emptyBox}>
                             <Box sx={style.emptyIconBox}>
                                 <NotificationsOffOutlinedIcon fontSize="large" />
@@ -411,8 +419,12 @@ const NotificationBell = () => {
                             </Typography>
                         </Box>
                     ) : (
-                        <List disablePadding sx={style.list}>
-                            {filteredNotifications.map((notification) => {
+                        <List
+                            ref={setListElement}
+                            disablePadding
+                            sx={style.list}
+                        >
+                            {notifications.map((notification) => {
                                 const isUnread = !notification.isRead;
 
                                 return (
@@ -473,6 +485,15 @@ const NotificationBell = () => {
                                     </ListItemButton>
                                 );
                             })}
+
+                            {/* Al aparecer dentro de la lista, carga el siguiente bloque. */}
+                            <Box ref={sentinelRef} />
+
+                            {loadingMore && (
+                                <Box sx={style.loadingMoreBox}>
+                                    <CircularProgress size={22} />
+                                </Box>
+                            )}
                         </List>
                     )}
                 </Box>

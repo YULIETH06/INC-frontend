@@ -5,11 +5,13 @@
 2. AuthContext guarda el token y consulta el perfil.
 3. Cuando existen token y usuario, AuthContext conecta Socket.IO.
 4. NotificationBell usa useNotifications.
-5. useNotifications carga las notificaciones por HTTP.
-6. useNotifications escucha el evento new_notification por Socket.IO.
-7. Cuando llega una nueva notificación, se agrega al listado.
-8. El contador de no leídas se actualiza automáticamente.
-9. El usuario puede marcar una o todas las notificaciones como leídas.
+5. useNotifications carga por HTTP el primer bloque de notificaciones (20) con usePaginatedList y el contador de no leídas.
+6. Al bajar hasta el final de la lista del menú, useInfiniteScroll pide el siguiente bloque. Como el menú tiene su propia barra de desplazamiento, se le indica que vigile esa lista (root) y no el desplazamiento de la página.
+7. Al cambiar a la pestaña "No leídas", la lista vuelve a cargar desde el primer bloque pidiendo solo las no leídas al backend.
+8. La pestaña "Todos" muestra el total de notificaciones y "No leídas" muestra el contador de no leídas.
+9. useNotifications escucha el evento new_notification por Socket.IO.
+10. Cuando llega una nueva notificación, se agrega al inicio del listado y aumentan los contadores.
+11. El usuario puede marcar una o todas las notificaciones como leídas. En la pestaña "No leídas", la notificación leída sale de la lista.
 ```
 
 ---
@@ -172,6 +174,29 @@ Esto evita duplicar información en la base de datos y permite conocer el avance
 ```
 ---
 
+### Flujo del listado de validación de cargo y postulante en frontend
+
+```txt
+1. El usuario ingresa a Validación de cargo y postulante (PersonnelCandidateValidations).
+2. usePersonnelCandidateValidations consulta GET /human-talent/candidate-validations con la página 1 (10 candidatos) y sin búsqueda.
+3. La paginación la hace el backend: al cambiar de página o de cantidad de filas por página, el hook pide solo los candidatos de esa página. La tabla usa el total para saber cuántas páginas hay.
+4. El buscador envía el texto al backend 400 ms después de que el usuario deja de escribir, y busca por nombre, número o tipo de identificación, cargo o área. También vuelve a la página 1.
+5. Si llega la respuesta de una consulta anterior (por cambiar rápido de página o búsqueda), se ignora.
+6. La carga de toda la pantalla solo se muestra al entrar; al cambiar de página o buscar, la tabla se actualiza sin ocultar la pantalla.
+```
+
+### Flujo de la tabla de usuarios en frontend
+
+```txt
+1. El ADMIN ingresa a la administración de usuarios (AdminUsers).
+2. useAdminUsers consulta GET /users con la página 1 (10 usuarios) y sin filtros.
+3. La paginación la hace el backend: al cambiar de página o de cantidad de filas por página, el hook pide solo los usuarios de esa página. La tabla usa el total para saber cuántas páginas hay.
+4. El buscador envía el texto al backend 400 ms después de que el usuario deja de escribir, y busca por nombre, correo o cargo activo.
+5. Al cambiar la búsqueda o los filtros de rol y estado, el hook vuelve a la página 1 y consulta el backend.
+6. Si llega la respuesta de una consulta anterior (por cambiar rápido de página o filtro), se ignora.
+7. Después de cambiar un rol, un cargo, el estado, el correo o de una carga masiva, se actualiza la página que se está viendo.
+```
+
 ### Flujo de asignación de cargos a usuarios en frontend
 
 ```txt
@@ -236,26 +261,29 @@ Esto evita duplicar información en la base de datos y permite conocer el avance
 
 ```txt
 1. El ADMIN ingresa a la opción "Auditoría" del menú (ruta /audit-logs). Los demás roles no ven la opción.
-2. useAuditLogs consulta GET /audit-logs con la pestaña "Todos" y sin filtros, y carga la lista de usuarios para el filtro "Usuario".
+2. useAuditLogs consulta GET /audit-logs con la pestaña "Todos", sin filtros y la página 1 (10 registros), y carga la lista corta de usuarios (GET /users/options) para el filtro "Usuario".
 3. La tabla muestra los registros del más reciente al más antiguo, con las columnas Fecha y hora, Usuario, Módulo, Acción y Descripción.
-4. Al cambiar de pestaña, el hook consulta solo ese módulo, limpia el filtro de acción y la columna Módulo se oculta.
-5. Al cambiar un filtro (usuario, acción o fechas), el hook vuelve a consultar el backend.
-6. El buscador filtra dentro de los registros ya recibidos, por nombre, correo, acción o descripción.
-7. Si el total es mayor que los registros recibidos (máximo 500), se muestra un aviso para usar los filtros.
-8. Los intentos fallidos de inicio de sesión se muestran en rojo, con el correo escrito y "Sin sesión".
-9. El botón de actualizar vuelve a consultar con la pestaña y los filtros actuales.
-10. La pantalla es solo de lectura: no permite editar ni eliminar registros.
+4. La paginación la hace el backend: al cambiar de página o de cantidad de filas por página, el hook pide al backend solo los registros de esa página. La tabla usa el total para saber cuántas páginas hay.
+5. Al cambiar de pestaña, el hook consulta solo ese módulo, limpia el filtro de acción, vuelve a la página 1 y la columna Módulo se oculta.
+6. Al cambiar un filtro (usuario, acción o fechas), el hook vuelve a la página 1 y consulta el backend.
+7. El buscador envía el texto al backend 400 ms después de que el usuario deja de escribir, y busca por nombre, correo o descripción. También vuelve a la página 1.
+8. Si llega la respuesta de una consulta anterior (por cambiar rápido de página o filtro), se ignora.
+9. Los intentos fallidos de inicio de sesión se muestran en rojo, con el correo escrito y "Sin sesión".
+10. El botón de actualizar vuelve a consultar con la pestaña, los filtros y la página actuales.
+11. La pantalla es solo de lectura: no permite editar ni eliminar registros.
 ```
 
-### Flujo de la carga por bloques de PQR en frontend
+### Flujo de la carga por bloques en frontend
+
+Se aplica a las pantallas de PQR (AdminPqrs, AgentPqrs y MyPqrs) y al listado de requisiciones de personal (PersonnelRequisitions).
 
 ```txt
-1. La página (AdminPqrs, AgentPqrs o MyPqrs) arma el objeto de filtros con los valores seleccionados. Los valores "Todos" no se envían.
+1. La página arma el objeto de filtros con los valores seleccionados. Los valores "Todos" no se envían.
 2. El buscador pasa por useDebouncedValue: la búsqueda se envía 400 ms después de que el usuario deja de escribir.
-3. El hook del módulo recibe los filtros y usePaginatedList pide el primer bloque (20 PQR) al backend.
-4. La lista muestra las PQR y, al final, InfiniteScrollFooter con el texto "Mostrando 20 de X".
+3. El hook del módulo recibe los filtros y usePaginatedList pide el primer bloque (20 registros) al backend.
+4. La lista muestra los registros y, al final, InfiniteScrollFooter con el texto "Mostrando 20 de X".
 5. Cuando el usuario baja hasta el final, useInfiniteScroll detecta el pie de la lista y pide el siguiente bloque enviando el cursor.
-6. El nuevo bloque se agrega al final de la lista, sin repetir PQR. Mientras llega, se muestra el indicador de carga.
+6. El nuevo bloque se agrega al final de la lista, sin repetir registros. Mientras llega, se muestra el indicador de carga.
 7. Cuando ya no quedan más, el pie muestra "Se muestran los X registros" y deja de pedir bloques.
 8. Al cambiar un filtro o la búsqueda, la lista vuelve a empezar desde el primer bloque. Si llega una respuesta de una consulta anterior, se ignora.
 9. Al cambiar el estado, la prioridad o el agente de una PQR, solo se actualiza esa PQR en la lista, sin recargar.

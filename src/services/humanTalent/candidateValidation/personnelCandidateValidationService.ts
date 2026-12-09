@@ -7,16 +7,22 @@ import type {
     CreatePersonnelCandidateValidationData,
     PersonnelCandidateValidationActionResponse,
     PersonnelCandidateValidationDetailResponse,
+    PersonnelCandidateValidationListParams,
     PersonnelCandidateValidationsResponse,
     UpdatePersonnelCandidatePositionValidationData,
 } from "../../../interfaces/humanTalent/candidateValidation/personnelCandidateValidation.interface";
 
 // Consulta los candidatos disponibles para validación.
 export const getPersonnelCandidateValidations =
-    async (): Promise<PersonnelCandidateValidationsResponse> => {
+    async (
+        params: PersonnelCandidateValidationListParams = {}
+    ): Promise<PersonnelCandidateValidationsResponse> => {
         const response =
             await api.get<PersonnelCandidateValidationsResponse>(
-                "/human-talent/candidate-validations"
+                "/human-talent/candidate-validations",
+                {
+                    params,
+                }
             );
 
         return response.data;

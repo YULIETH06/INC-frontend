@@ -1,9 +1,4 @@
 import {
-    useMemo,
-    useState,
-} from "react";
-
-import {
     useNavigate,
 } from "react-router-dom";
 
@@ -51,28 +46,22 @@ const PersonnelCandidateValidations = () => {
 
     const {
         candidates,
+        total,
         canManageValidation,
+
+        page,
+        rowsPerPage,
+        searchTerm,
+        debouncedSearch,
+        setPage,
+        setSearchTerm,
+        changeRowsPerPage,
 
         loadingCandidates,
         loadError,
 
         loadCandidates,
     } = usePersonnelCandidateValidations();
-
-    const [
-        page,
-        setPage,
-    ] = useState(0);
-
-    const [
-        rowsPerPage,
-        setRowsPerPage,
-    ] = useState(10);
-
-    const [
-        searchTerm,
-        setSearchTerm,
-    ] = useState("");
 
     // Cambia la página actual.
     const handleChangePage = (
@@ -86,77 +75,12 @@ const PersonnelCandidateValidations = () => {
     const handleChangeRowsPerPage = (
         event: React.ChangeEvent<HTMLInputElement>
     ) => {
-        setRowsPerPage(
+        changeRowsPerPage(
             Number(
                 event.target.value
             )
         );
-
-        setPage(0);
     };
-
-    // Actualiza la búsqueda y regresa a la primera página.
-    const handleSearchChange = (
-        value: string
-    ) => {
-        setSearchTerm(value);
-        setPage(0);
-    };
-
-    // Filtra candidatos por nombre, identificación, cargo o área.
-    const filteredCandidates =
-        useMemo(() => {
-            const normalizedSearch =
-                searchTerm
-                    .toLowerCase()
-                    .trim();
-
-            return candidates.filter(
-                (candidate) => {
-                    const identificationType =
-                        candidate.identificationType?.code ||
-                        candidate.identificationType?.name ||
-                        "";
-
-                    return (
-                        candidate.name
-                            .toLowerCase()
-                            .includes(
-                                normalizedSearch
-                            ) ||
-                        (candidate.identificationNumber ?? "")
-                            .toLowerCase()
-                            .includes(
-                                normalizedSearch
-                            ) ||
-                        identificationType
-                            .toLowerCase()
-                            .includes(
-                                normalizedSearch
-                            ) ||
-                        candidate
-                            .requisition
-                            .position
-                            .name
-                            .toLowerCase()
-                            .includes(
-                                normalizedSearch
-                            ) ||
-                        candidate
-                            .requisition
-                            .department
-                            .name
-                            .toLowerCase()
-                            .includes(
-                                normalizedSearch
-                            )
-                    );
-                }
-            );
-        }, [
-            candidates,
-            searchTerm,
-        ]);
 
     // Navega al proceso de validación del candidato.
     const goToCandidateValidation = (
@@ -392,8 +316,9 @@ const PersonnelCandidateValidations = () => {
                 </Alert>
             )}
 
-            {candidates.length ===
-                0 ? (
+            {/* Sin candidatos disponibles (sin búsqueda). */}
+            {total === 0 &&
+                !debouncedSearch ? (
                 <EmptyState
                     title="No hay candidatos disponibles"
                     description="Cuando existan candidatos habilitados para validación, aparecerán en este listado."
@@ -408,7 +333,7 @@ const PersonnelCandidateValidations = () => {
                                 searchTerm
                             }
                             onSearchChange={
-                                handleSearchChange
+                                setSearchTerm
                             }
                             searchPlaceholder="Buscar candidato, identificación, cargo o área"
                             searchTooltip="Buscar candidato"
@@ -423,7 +348,10 @@ const PersonnelCandidateValidations = () => {
                         columns
                     }
                     rows={
-                        filteredCandidates
+                        candidates
+                    }
+                    totalCount={
+                        total
                     }
                     page={
                         page
@@ -440,10 +368,9 @@ const PersonnelCandidateValidations = () => {
                 />
             )}
 
-            {candidates.length >
-                0 &&
-                filteredCandidates.length ===
-                0 && (
+            {/* Hay búsqueda, pero ningún candidato coincide. */}
+            {total === 0 &&
+                debouncedSearch && (
                     <Box
                         sx={{
                             marginTop:
