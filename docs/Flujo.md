@@ -174,6 +174,17 @@ Esto evita duplicar información en la base de datos y permite conocer el avance
 ```
 ---
 
+### Flujo del listado de validación de cargo y postulante en frontend
+
+```txt
+1. El usuario ingresa a Validación de cargo y postulante (PersonnelCandidateValidations).
+2. usePersonnelCandidateValidations consulta GET /human-talent/candidate-validations con la página 1 (10 candidatos) y sin búsqueda.
+3. La paginación la hace el backend: al cambiar de página o de cantidad de filas por página, el hook pide solo los candidatos de esa página. La tabla usa el total para saber cuántas páginas hay.
+4. El buscador envía el texto al backend 400 ms después de que el usuario deja de escribir, y busca por nombre, número o tipo de identificación, cargo o área. También vuelve a la página 1.
+5. Si llega la respuesta de una consulta anterior (por cambiar rápido de página o búsqueda), se ignora.
+6. La carga de toda la pantalla solo se muestra al entrar; al cambiar de página o buscar, la tabla se actualiza sin ocultar la pantalla.
+```
+
 ### Flujo de la tabla de usuarios en frontend
 
 ```txt
