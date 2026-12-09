@@ -174,6 +174,18 @@ Esto evita duplicar información en la base de datos y permite conocer el avance
 ```
 ---
 
+### Flujo de la tabla de usuarios en frontend
+
+```txt
+1. El ADMIN ingresa a la administración de usuarios (AdminUsers).
+2. useAdminUsers consulta GET /users con la página 1 (10 usuarios) y sin filtros.
+3. La paginación la hace el backend: al cambiar de página o de cantidad de filas por página, el hook pide solo los usuarios de esa página. La tabla usa el total para saber cuántas páginas hay.
+4. El buscador envía el texto al backend 400 ms después de que el usuario deja de escribir, y busca por nombre, correo o cargo activo.
+5. Al cambiar la búsqueda o los filtros de rol y estado, el hook vuelve a la página 1 y consulta el backend.
+6. Si llega la respuesta de una consulta anterior (por cambiar rápido de página o filtro), se ignora.
+7. Después de cambiar un rol, un cargo, el estado, el correo o de una carga masiva, se actualiza la página que se está viendo.
+```
+
 ### Flujo de asignación de cargos a usuarios en frontend
 
 ```txt
@@ -238,7 +250,7 @@ Esto evita duplicar información en la base de datos y permite conocer el avance
 
 ```txt
 1. El ADMIN ingresa a la opción "Auditoría" del menú (ruta /audit-logs). Los demás roles no ven la opción.
-2. useAuditLogs consulta GET /audit-logs con la pestaña "Todos", sin filtros y la página 1 (10 registros), y carga la lista de usuarios para el filtro "Usuario".
+2. useAuditLogs consulta GET /audit-logs con la pestaña "Todos", sin filtros y la página 1 (10 registros), y carga la lista corta de usuarios (GET /users/options) para el filtro "Usuario".
 3. La tabla muestra los registros del más reciente al más antiguo, con las columnas Fecha y hora, Usuario, Módulo, Acción y Descripción.
 4. La paginación la hace el backend: al cambiar de página o de cantidad de filas por página, el hook pide al backend solo los registros de esa página. La tabla usa el total para saber cuántas páginas hay.
 5. Al cambiar de pestaña, el hook consulta solo ese módulo, limpia el filtro de acción, vuelve a la página 1 y la columna Módulo se oculta.

@@ -869,7 +869,7 @@ hooks/audit/
 
 | Hook | Descripción | Uso dentro del proyecto |
 | ---- | ----------- | ----------------------- |
-| `useAuditLogs.ts` | Maneja la consulta de la auditoría. Controla la pestaña activa (todos los módulos o uno), los filtros de acción, usuario y fechas, la consulta al backend, los estados de carga y el error. Pide al backend solo la página que se está viendo: controla la página, las filas por página y la búsqueda (con `useDebouncedValue`). Vuelve a consultar cada vez que cambia la pestaña, un filtro, la búsqueda o la página, e ignora las respuestas viejas. Al cambiar la pestaña, un filtro o la búsqueda, vuelve a la página 1. Al cambiar de pestaña limpia el filtro de acción, porque cada módulo tiene acciones distintas. También carga una sola vez la lista de usuarios para el filtro "Usuario". | Se utiliza en `AuditLogs.tsx`. |
+| `useAuditLogs.ts` | Maneja la consulta de la auditoría. Controla la pestaña activa (todos los módulos o uno), los filtros de acción, usuario y fechas, la consulta al backend, los estados de carga y el error. Pide al backend solo la página que se está viendo: controla la página, las filas por página y la búsqueda (con `useDebouncedValue`). Vuelve a consultar cada vez que cambia la pestaña, un filtro, la búsqueda o la página, e ignora las respuestas viejas. Al cambiar la pestaña, un filtro o la búsqueda, vuelve a la página 1. Al cambiar de pestaña limpia el filtro de acción, porque cada módulo tiene acciones distintas. También carga una sola vez la lista de usuarios (`getUserOptions()`) para el filtro "Usuario". | Se utiliza en `AuditLogs.tsx`. |
 
 ---
 
@@ -1017,7 +1017,7 @@ hooks/users/
 
 | Hook | Descripción | Uso dentro del proyecto |
 | ---- | ----------- | ----------------------- |
-| `useAdminUsers.ts` | Maneja la administración general de usuarios. Controla la consulta del listado, el cambio de roles, la carga masiva y los mensajes asociados con esas operaciones. | Se utiliza en `AdminUsers.tsx`. |
+| `useAdminUsers.ts` | Maneja la administración general de usuarios. Pide al backend solo la página que se está viendo en la tabla: controla la página, las filas por página, la búsqueda y los filtros de rol y estado, y vuelve a la página 1 cuando cambian la búsqueda o los filtros. También controla el cambio de roles, la carga masiva y los mensajes asociados con esas operaciones. | Se utiliza en `AdminUsers.tsx`. |
 | `useChangeUserPassword.ts` | Maneja el restablecimiento administrativo de contraseña. Controla el usuario seleccionado, apertura y cierre del diálogo, nueva contraseña, confirmación, errores Yup, estado de carga, mensajes y envío de la solicitud al servicio de usuarios. | Se utiliza en `AdminUsers.tsx` junto con `ChangeUserPasswordDialog.tsx`. |
 | `useUserAccountActions.ts` | Maneja la activación, la desactivación y el cambio de correo de un usuario. Controla el usuario seleccionado, la acción que se va a confirmar (activar o desactivar), el diálogo de cambio de correo, el nuevo correo, los errores Yup, los estados de carga y los mensajes. Después de cada cambio recarga el listado de usuarios mediante `onAccountChange`. | Se utiliza en `AdminUsers.tsx` junto con `ChangeUserEmailDialog.tsx` y `ConfirmActionDialog.tsx`. |
 | `useUserPositionAssignment.ts` | Maneja la asignación de cargos de un usuario. Controla la apertura y cierre del diálogo, la consulta de los cargos disponibles (una sola vez), la consulta del cargo actual y el historial, el cargo seleccionado, la validación antes de guardar, la asignación o cambio de cargo, la confirmación y el retiro del cargo, y los mensajes asociados. Después de cada cambio recarga el listado de usuarios mediante `onAssignmentChange`. | Se utiliza en `AdminUsers.tsx` junto con `UserPositionAssignmentDialog.tsx`. |
@@ -1486,7 +1486,7 @@ pages/users/
 
 | Página | Descripción |
 | ------ | ----------- |
-| `AdminUsers.tsx` | Muestra la administración de usuarios del sistema. Agrupa las acciones de cada fila en `RowActionsMenu.tsx`. Permite consultar, buscar y filtrar registros por rol y estado, modificar roles, asignar o retirar cargos, restablecer contraseñas, cambiar correos, activar o desactivar usuarios, actualizar la información visible y realizar procesos de carga masiva. Su función principal es organizar la interfaz y coordinar las acciones disponibles para la gestión de usuarios. |
+| `AdminUsers.tsx` | Muestra la administración de usuarios del sistema. Agrupa las acciones de cada fila en `RowActionsMenu.tsx`. Permite consultar, buscar y filtrar registros por rol y estado (la búsqueda, los filtros y la paginación se hacen en el backend: la tabla usa `totalCount`), modificar roles, asignar o retirar cargos, restablecer contraseñas, cambiar correos, activar o desactivar usuarios, actualizar la información visible y realizar procesos de carga masiva. Su función principal es organizar la interfaz y coordinar las acciones disponibles para la gestión de usuarios. |
 | `ChangePassword.tsx` | Muestra la configuración para cambiar la contraseña del usuario autenticado mediante `useChangePassword.ts` y los campos reutilizables de contraseña. |
 | `UserSignature.tsx` | Muestra la página de configuración de firma del usuario autenticado. Utiliza `UserSignatureUploader.tsx` y `useUserSignature.ts` para seleccionar, validar, previsualizar y cargar la imagen que será utilizada en aprobaciones y formatos del sistema. |
 
@@ -1998,6 +1998,7 @@ services/users/
 
 ```txt
 getAllUsers()
+getUserOptions()
 getAgents()
 updateUserRole()
 resetUserPassword()
@@ -2011,7 +2012,8 @@ uploadUsersBulk()
 
 | Función | Descripción |
 | ------- | ----------- |
-| `getAllUsers()` | Consulta todos los usuarios registrados en el sistema. |
+| `getAllUsers(params)` | Consulta una página de la tabla de usuarios. `params` lleva la búsqueda, el rol, el estado, `page` y `pageSize`; los vacíos no se envían. |
+| `getUserOptions()` | Consulta la lista corta de todos los usuarios (id, nombre y correo) para las listas desplegables, como el filtro "Usuario" de la auditoría. |
 | `getAgents()` | Consulta únicamente los usuarios que tienen el rol `AGENT`. |
 | `updateUserRole(userId, role)` | Actualiza el rol de un usuario mediante su identificador. |
 | `resetUserPassword(userId, data)` | Restablece la contraseña de un usuario mediante `PATCH /users/:id/password`. Recibe únicamente `newPassword`; la confirmación se valida en el frontend y no se envía al backend. |

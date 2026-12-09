@@ -19,6 +19,31 @@ export interface User {
   currentPosition?: UserCurrentPosition | null;
 }
 
+// Filtros y página que se envían al backend en la tabla de usuarios.
+export interface UserListParams {
+  search?: string;
+  role?: UserRole;
+  status?: "ACTIVE" | "INACTIVE";
+  page?: number;
+  pageSize?: number;
+}
+
+// Respuesta del backend al consultar la tabla de usuarios.
+export interface UsersResponse {
+  message: string;
+  users: User[];
+  total: number;
+  page: number;
+  pageSize: number;
+}
+
+// Usuario en la lista corta para listas desplegables.
+export interface UserOption {
+  id: number;
+  name: string;
+  email: string;
+}
+
 // Datos del formulario utilizado por el administrador
 // para restablecer la contraseña de un usuario.
 export interface ResetUserPasswordFormData {

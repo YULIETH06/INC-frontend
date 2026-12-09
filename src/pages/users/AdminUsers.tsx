@@ -1,9 +1,4 @@
 import {
-  useMemo,
-  useState,
-} from "react";
-
-import {
   Alert,
   Box,
   Typography,
@@ -16,11 +11,15 @@ import type {
 
 import type {
   User,
-  UserRole,
 } from "../../interfaces/users/user.interface";
 
 import {
   useAdminUsers,
+} from "../../hooks/users/useAdminUsers";
+
+import type {
+  UserRoleFilter,
+  UserStatusFilter,
 } from "../../hooks/users/useAdminUsers";
 
 import {
@@ -93,6 +92,20 @@ const AdminUsers = () => {
   // Administración general de usuarios.
   const {
     users,
+    total,
+    page,
+    rowsPerPage,
+    searchTerm,
+    debouncedSearch,
+    roleFilter,
+    statusFilter,
+    setPage,
+    setSearchTerm,
+    changeRowsPerPage,
+    changeRoleFilter,
+    changeStatusFilter,
+    clearFilters,
+
     loading,
     error,
     updatingUserId,
@@ -225,25 +238,6 @@ const AdminUsers = () => {
   // Usuario autenticado: el ADMIN no puede desactivarse a sí mismo.
   const { user: authenticatedUser } = useAuth();
 
-  const [page, setPage] = useState(0);
-  const [rowsPerPage, setRowsPerPage] = useState(10);
-
-  const [searchTerm, setSearchTerm] = useState("");
-
-  const [
-    roleFilter,
-    setRoleFilter,
-  ] = useState<
-    "ALL" | UserRole
-  >("ALL");
-
-  const [
-    statusFilter,
-    setStatusFilter,
-  ] = useState<
-    "ALL" | "ACTIVE" | "INACTIVE"
-  >("ALL");
-
   // Opciones disponibles para filtrar usuarios por estado.
   const statusFilterOptions = [
     {
@@ -289,117 +283,35 @@ const AdminUsers = () => {
   const handleChangeRowsPerPage = (
     event: React.ChangeEvent<HTMLInputElement>
   ) => {
-    setRowsPerPage(
+    changeRowsPerPage(
       Number(
         event.target.value
       )
     );
-
-    setPage(0);
-  };
-
-  // Actualiza la búsqueda y regresa a la primera página.
-  const handleSearchChange = (
-    value: string
-  ) => {
-    setSearchTerm(value);
-    setPage(0);
   };
 
   // Actualiza el filtro por rol.
   const handleRoleFilterChange = (
     value: string
   ) => {
-    setRoleFilter(
-      value as
-      | "ALL"
-      | UserRole
+    changeRoleFilter(
+      value as UserRoleFilter
     );
-
-    setPage(0);
   };
 
   // Actualiza el filtro por estado.
   const handleStatusFilterChange = (
     value: string
   ) => {
-    setStatusFilter(
-      value as
-      | "ALL"
-      | "ACTIVE"
-      | "INACTIVE"
+    changeStatusFilter(
+      value as UserStatusFilter
     );
-
-    setPage(0);
-  };
-
-  // Limpia los filtros por rol y estado.
-  const clearRoleFilter = () => {
-    setRoleFilter("ALL");
-    setStatusFilter("ALL");
-    setPage(0);
   };
 
   // Indica si hay algún filtro aplicado.
   const hasActiveFilters =
     roleFilter !== "ALL" ||
     statusFilter !== "ALL";
-
-  // Filtra usuarios por nombre, correo, cargo y rol.
-  const filteredUsers =
-    useMemo(() => {
-      const normalizedSearch =
-        searchTerm
-          .toLowerCase()
-          .trim();
-
-      return users.filter(
-        (user) => {
-          const matchesSearch =
-            user.name
-              .toLowerCase()
-              .includes(
-                normalizedSearch
-              ) ||
-            user.email
-              .toLowerCase()
-              .includes(
-                normalizedSearch
-              ) ||
-            Boolean(
-              user.currentPosition?.position.name
-                .toLowerCase()
-                .includes(
-                  normalizedSearch
-                )
-            );
-
-          const matchesRole =
-            roleFilter === "ALL" ||
-            user.role ===
-            roleFilter;
-
-          const isActive =
-            user.isActive !== false;
-
-          const matchesStatus =
-            statusFilter === "ALL" ||
-            (statusFilter === "ACTIVE" && isActive) ||
-            (statusFilter === "INACTIVE" && !isActive);
-
-          return (
-            matchesSearch &&
-            matchesRole &&
-            matchesStatus
-          );
-        }
-      );
-    }, [
-      users,
-      searchTerm,
-      roleFilter,
-      statusFilter,
-    ]);
 
   // Define las columnas de la tabla de usuarios.
   const columns:
@@ -598,7 +510,10 @@ const AdminUsers = () => {
         </Alert>
       )}
 
-      {users.length === 0 ? (
+      {/* Sin usuarios en todo el sistema (sin búsqueda ni filtros). */}
+      {total === 0 &&
+        !debouncedSearch &&
+        !hasActiveFilters ? (
         <EmptyState
           title="No hay usuarios registrados"
           description="Cuando existan usuarios en el sistema, aparecerán en esta tabla."
@@ -613,7 +528,7 @@ const AdminUsers = () => {
                 searchTerm
               }
               onSearchChange={
-                handleSearchChange
+                setSearchTerm
               }
               searchPlaceholder="Buscar nombre, correo o cargo"
               searchTooltip="Buscar usuario"
@@ -663,7 +578,7 @@ const AdminUsers = () => {
                     fullWidth
                     variant="text"
                     onClick={
-                      clearRoleFilter
+                      clearFilters
                     }
                     disabled={
                       !hasActiveFilters
@@ -695,7 +610,8 @@ const AdminUsers = () => {
           }
           minWidth={880}
           columns={columns}
-          rows={filteredUsers}
+          rows={users}
+          totalCount={total}
           page={page}
           rowsPerPage={
             rowsPerPage
@@ -709,9 +625,9 @@ const AdminUsers = () => {
         />
       )}
 
-      {users.length > 0 &&
-        filteredUsers.length ===
-        0 && (
+      {/* Hay búsqueda o filtros, pero ningún usuario coincide. */}
+      {total === 0 &&
+        (debouncedSearch || hasActiveFilters) && (
           <Box
             sx={{
               marginTop:

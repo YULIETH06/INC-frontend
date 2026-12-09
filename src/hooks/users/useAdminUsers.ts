@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useRef, useState } from "react";
 import type { AlertColor } from "@mui/material";
 import type { User, UserRole } from "../../interfaces/users/user.interface";
 import type { BulkUploadResult } from "../../interfaces/users/bulkUpload.interface";
@@ -8,10 +8,35 @@ import {
     uploadUsersBulk,
 } from "../../services/users/userService";
 import { getErrorMessage } from "../../utils/common/getErrorMessage";
+import { useDebouncedValue } from "../common/useDebouncedValue";
 
-// Hook que centraliza la lógica de administración de usuarios
+// Filtros de la tabla de usuarios.
+export type UserRoleFilter = "ALL" | UserRole;
+export type UserStatusFilter = "ALL" | "ACTIVE" | "INACTIVE";
+
+// Hook que centraliza la lógica de administración de usuarios.
 export const useAdminUsers = () => {
     const [users, setUsers] = useState<User[]>([]);
+
+    // Cantidad total de usuarios que cumplen los filtros.
+    const [total, setTotal] = useState(0);
+
+    // Página actual de la tabla (la tabla de MUI empieza en 0)
+    // y cantidad de usuarios por página.
+    const [page, setPage] = useState(0);
+    const [rowsPerPage, setRowsPerPage] = useState(10);
+
+    // Búsqueda y filtros.
+    const [searchTerm, setSearchTerm] = useState("");
+    const [roleFilter, setRoleFilter] = useState<UserRoleFilter>("ALL");
+    const [statusFilter, setStatusFilter] = useState<UserStatusFilter>("ALL");
+
+    // Espera a que el usuario deje de escribir antes de buscar.
+    const debouncedSearch = useDebouncedValue(searchTerm.trim());
+
+    // Número de la última consulta enviada.
+    // Sirve para ignorar respuestas viejas cuando se cambia de página o filtro rápido.
+    const requestIdRef = useRef(0);
     const [loading, setLoading] = useState(true);
     const [updatingUserId, setUpdatingUserId] = useState<number | null>(null);
 
@@ -45,8 +70,10 @@ export const useAdminUsers = () => {
         setOpenMessage(false);
     };
 
-    // Carga todos los usuarios registrados desde el backend
+    // Carga la página actual de usuarios con la búsqueda y los filtros actuales.
     const loadUsers = async (showLoading = true) => {
+        const requestId = ++requestIdRef.current;
+
         try {
             if (showLoading) {
                 setLoading(true);
@@ -54,19 +81,65 @@ export const useAdminUsers = () => {
 
             setError("");
 
-            const data = await getAllUsers();
+            const data = await getAllUsers({
+                search: debouncedSearch || undefined,
+                role: roleFilter !== "ALL" ? roleFilter : undefined,
+                status: statusFilter !== "ALL" ? statusFilter : undefined,
+
+                // El backend cuenta las páginas desde 1.
+                page: page + 1,
+                pageSize: rowsPerPage,
+            });
+
+            // Si mientras tanto se envió otra consulta, se ignora esta respuesta.
+            if (requestId !== requestIdRef.current) {
+                return;
+            }
 
             setUsers(data.users);
+            setTotal(data.total);
         } catch (error) {
+            if (requestId !== requestIdRef.current) {
+                return;
+            }
+
             console.error(error);
             setError(
-                "Error al cargar los usuarios. Verifica que el usuario tenga rol ADMIN."
+                getErrorMessage(
+                    error,
+                    "Error al cargar los usuarios. Verifica que el usuario tenga rol ADMIN."
+                )
             );
         } finally {
-            if (showLoading) {
+            if (requestId === requestIdRef.current) {
                 setLoading(false);
             }
         }
+    };
+
+    // Cambia la cantidad de usuarios por página y vuelve a la primera página.
+    const changeRowsPerPage = (value: number) => {
+        setRowsPerPage(value);
+        setPage(0);
+    };
+
+    // Cambia el filtro por rol y vuelve a la primera página.
+    const changeRoleFilter = (value: UserRoleFilter) => {
+        setRoleFilter(value);
+        setPage(0);
+    };
+
+    // Cambia el filtro por estado y vuelve a la primera página.
+    const changeStatusFilter = (value: UserStatusFilter) => {
+        setStatusFilter(value);
+        setPage(0);
+    };
+
+    // Limpia los filtros por rol y estado.
+    const clearFilters = () => {
+        setRoleFilter("ALL");
+        setStatusFilter("ALL");
+        setPage(0);
     };
 
     // Abre el modal para cambiar el rol del usuario seleccionado
@@ -187,13 +260,31 @@ export const useAdminUsers = () => {
         }
     };
 
-    // Carga los usuarios cuando se abre la vista
+    // Al terminar de escribir en el buscador, vuelve a la primera página.
     useEffect(() => {
-        loadUsers();
-    }, []);
+        setPage(0);
+    }, [debouncedSearch]);
+
+    useEffect(() => {
+        loadUsers(false);
+    }, [page, rowsPerPage, debouncedSearch, roleFilter, statusFilter]);
 
     return {
         users,
+        total,
+        page,
+        rowsPerPage,
+        searchTerm,
+        debouncedSearch,
+        roleFilter,
+        statusFilter,
+        setPage,
+        setSearchTerm,
+        changeRowsPerPage,
+        changeRoleFilter,
+        changeStatusFilter,
+        clearFilters,
+
         loading,
         error,
         updatingUserId,

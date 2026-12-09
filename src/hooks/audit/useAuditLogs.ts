@@ -15,7 +15,7 @@ import type {
 } from "../../interfaces/audit/auditLog.interface";
 
 import type {
-    User,
+    UserOption,
 } from "../../interfaces/users/user.interface";
 
 import {
@@ -23,7 +23,7 @@ import {
 } from "../../services/audit/auditLogService";
 
 import {
-    getAllUsers,
+    getUserOptions,
 } from "../../services/users/userService";
 
 import {
@@ -70,7 +70,7 @@ export const useAuditLogs = () => {
     const [error, setError] = useState("");
 
     // Usuarios para el filtro "Usuario".
-    const [users, setUsers] = useState<User[]>([]);
+    const [users, setUsers] = useState<UserOption[]>([]);
     const [loadingUsers, setLoadingUsers] = useState(false);
 
     // Consulta la página actual de la auditoría con la pestaña y los filtros actuales.
@@ -93,6 +93,8 @@ export const useAuditLogs = () => {
                 search: debouncedSearch || undefined,
                 dateFrom: dateFrom || undefined,
                 dateTo: dateTo || undefined,
+
+                // El backend cuenta las páginas desde 1.
                 page: page + 1,
                 pageSize: rowsPerPage,
             });
@@ -145,7 +147,7 @@ export const useAuditLogs = () => {
             try {
                 setLoadingUsers(true);
 
-                const data = await getAllUsers();
+                const data = await getUserOptions();
 
                 setUsers(data.users);
             } catch (error) {
