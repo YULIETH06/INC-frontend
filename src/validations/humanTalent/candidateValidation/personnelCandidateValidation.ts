@@ -1,5 +1,8 @@
 import * as Yup from "yup";
 
+// Tamaño máximo de cada PDF de soporte de la Fase 5: 5 MB.
+const maxCompetencyEvidenceSize = 5 * 1024 * 1024;
+
 // Validación de la Fase 1: concepto de aplicación.
 export const candidateApplicationConceptSchema =
     Yup.object({
@@ -327,4 +330,32 @@ export const candidateCompetencyEvaluationSchema =
         isSuitable: Yup.boolean()
             .nullable()
             .required("Campo obligatorio."),
+
+        evidenceFiles: Yup.array()
+            .of(Yup.mixed<File>().required())
+            .min(
+                1,
+                "Debe adjuntar por lo menos un PDF de soporte de las pruebas psicotécnicas y la evaluación de competencias."
+            )
+            .test(
+                "evidence-pdf",
+                "Todos los soportes deben ser archivos PDF.",
+                (files) =>
+                    (files ?? []).every(
+                        (file) =>
+                            file.type ===
+                            "application/pdf"
+                    )
+            )
+            .test(
+                "evidence-size",
+                "Cada PDF de soporte no puede superar los 5 MB.",
+                (files) =>
+                    (files ?? []).every(
+                        (file) =>
+                            file.size <=
+                            maxCompetencyEvidenceSize
+                    )
+            )
+            .required(),
     });

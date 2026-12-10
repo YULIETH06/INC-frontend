@@ -130,7 +130,7 @@ export const candidateCompetencyResultOptions = [
     },
     {
         value: "Por desarrollar",
-        label: "por desarrollar",
+        label: "Por desarrollar",
     },
 ];
 

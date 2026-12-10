@@ -220,6 +220,15 @@ export interface PersonnelCandidateCompetencyValidation {
     CandidateValidationCompetencyDescription;
 }
 
+// PDF de soporte de las pruebas psicotécnicas y la evaluación de competencias (Fase 5).
+export interface PersonnelCandidateCompetencyEvidence {
+    id: number;
+    originalName: string;
+    fileUrl: string;
+    fileSize: number;
+    uploadedAt: string;
+}
+
 // Cierre general de la Fase 5.
 export interface PersonnelCandidateCompetencyEvaluation {
     id: number;
@@ -233,6 +242,9 @@ export interface PersonnelCandidateCompetencyEvaluation {
 
     performedBy:
     Pick<RequisitionUser, "id" | "name">;
+
+    evidences:
+    PersonnelCandidateCompetencyEvidence[];
 }
 
 // Validación completa guardada para el candidato.
@@ -430,6 +442,8 @@ export interface CandidateCompetencyEvaluationForm {
     generalConcept: string;
 
     isSuitable: boolean | null;
+
+    evidenceFiles: File[];
 }
 
 // Errores de una prueba psicotécnica de la Fase 5.
@@ -455,6 +469,8 @@ export interface CandidateCompetencyEvaluationFormErrors {
     generalConcept: string;
 
     isSuitable: string;
+
+    evidenceFiles: string;
 }
 
 // Datos enviados al backend en la Fase 1.

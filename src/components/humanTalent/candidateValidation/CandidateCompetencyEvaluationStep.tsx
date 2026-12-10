@@ -7,10 +7,12 @@ import {
 } from "@mui/material";
 
 import ActionButton from "../../common/ActionButton";
+import FilePreviewCard from "../../common/FilePreviewCard";
 import FormGrid from "../../common/FormGrid";
 import InfoItem from "../../common/InfoItem";
 import RadioOptionGroup from "../../common/RadioOptionGroup";
 import SectionCard from "../../common/SectionCard";
+import FileInput from "../../common/inputs/FileInput";
 import TextAreaInput from "../../common/inputs/TextAreaInput";
 import TextInput from "../../common/inputs/TextInput";
 
@@ -71,6 +73,14 @@ interface CandidateCompetencyEvaluationStepProps {
         value: boolean
     ) => void;
 
+    onAddEvidenceFile: (
+        file: File | null
+    ) => void;
+
+    onRemoveEvidenceFile: (
+        index: number
+    ) => void;
+
     onSave: () => void;
 }
 
@@ -122,6 +132,8 @@ const CandidateCompetencyEvaluationStep = ({
     onCompetencyResultChange,
     onGeneralConceptChange,
     onSuitableChange,
+    onAddEvidenceFile,
+    onRemoveEvidenceFile,
     onSave,
 }: CandidateCompetencyEvaluationStepProps) => {
     const isCompleted =
@@ -560,7 +572,94 @@ const CandidateCompetencyEvaluationStep = ({
 
                 <Divider />
 
-                {/* 3. Concepto general. */}
+                {/* 3. Soportes de la evaluación. */}
+                <Box>
+                    <Typography
+                        variant="subtitle1"
+                        sx={blockTitleSx}
+                    >
+                        Soportes de la evaluación
+                    </Typography>
+
+                    <Typography
+                        variant="body2"
+                        sx={blockSubtitleSx}
+                    >
+                        Documentos que respaldan las pruebas psicotécnicas y la evaluación de competencias.
+                    </Typography>
+
+                    {isCompleted ? (
+                        // Etapa finalizada: se muestran los PDF guardados.
+                        (competencyEvaluation?.evidences ?? []).map(
+                            (evidence) => (
+                                <FilePreviewCard
+                                    key={evidence.id}
+                                    fileName={
+                                        evidence.originalName
+                                    }
+                                    fileUrl={
+                                        evidence.fileUrl
+                                    }
+                                    fileSize={
+                                        evidence.fileSize
+                                    }
+                                    buttonLabel="Ver PDF"
+                                    buttonTooltip="Ver PDF"
+                                />
+                            )
+                        )
+                    ) : (
+                        canManageValidation && (
+                            <Stack spacing={1}>
+                                {/* PDF ya seleccionados. */}
+                                {form.evidenceFiles.map(
+                                    (file, index) => (
+                                        <FileInput
+                                            key={`${file.name}-${index}`}
+                                            label="PDF de soporte"
+                                            value={file}
+                                            onChange={() => undefined}
+                                            onRemove={() =>
+                                                onRemoveEvidenceFile(
+                                                    index
+                                                )
+                                            }
+                                            disabled={loading}
+                                        />
+                                    )
+                                )}
+
+                                {/* Campo para agregar otro PDF. */}
+                                <FileInput
+                                    key={`evidence-input-${form.evidenceFiles.length}`}
+                                    label={
+                                        form.evidenceFiles.length === 0
+                                            ? "Adjuntar PDF de soporte"
+                                            : "Agregar otro PDF"
+                                    }
+                                    value={null}
+                                    accept=".pdf,application/pdf"
+                                    required={
+                                        form.evidenceFiles.length === 0
+                                    }
+                                    onChange={
+                                        onAddEvidenceFile
+                                    }
+                                    onRemove={() => undefined}
+                                    error={
+                                        formErrors.evidenceFiles
+                                    }
+                                    hint="Puede adjuntar uno o varios PDF (máximo 5 MB cada uno). Después de guardar no se podrán cambiar."
+                                    disabled={loading}
+                                />
+                            </Stack>
+                        )
+                    )}
+                </Box>
+
+                <Divider />
+
+                {/* 4. Concepto general. */}
                 <Box>
                     <Typography
                         variant="subtitle1"
@@ -600,7 +699,7 @@ const CandidateCompetencyEvaluationStep = ({
 
                 <Divider />
 
-                {/* 4. Resultado de la validación. */}
+                {/* 5. Resultado de la validación. */}
                 <Box>
                     <Typography
                         variant="subtitle1"
@@ -633,6 +732,7 @@ const CandidateCompetencyEvaluationStep = ({
                             loading
                         }
                     />
+
                 </Box>
 
                 {/* Información registrada automáticamente al finalizar. */}

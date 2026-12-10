@@ -185,6 +185,21 @@ Esto evita duplicar información en la base de datos y permite conocer el avance
 6. La carga de toda la pantalla solo se muestra al entrar; al cambiar de página o buscar, la tabla se actualiza sin ocultar la pantalla.
 ```
 
+---
+
+### Flujo de los PDF de soporte de la Evaluación de Competencias en frontend
+
+```txt
+1. El Analista de Talento Humano abre la Fase 5 (CandidateCompetencyEvaluationStep) de un candidato.
+2. Después de la evaluación de competencias aparece el apartado Soportes de la evaluación, con el campo Adjuntar PDF de soporte (FileInput). Los PDF respaldan las pruebas psicotécnicas y la evaluación de competencias, y son de toda la fase, no de una prueba en particular.
+3. Cada vez que el usuario selecciona un PDF, useCompetencyEvaluation lo agrega a la lista evidenceFiles y el campo queda listo para agregar otro. No hay límite de cantidad.
+4. Cada PDF seleccionado se muestra con su nombre, tamaño y el botón para quitarlo antes de guardar.
+5. Al presionar Guardar y continuar, candidateCompetencyEvaluationSchema valida que haya por lo menos un PDF, que todos sean PDF y que ninguno supere los 5 MB. Si falla, el error se muestra debajo del campo.
+6. Después de guardar, los PDF quedan fijos: la fase se muestra en modo lectura y cada PDF aparece con FilePreviewCard y el botón Ver PDF.
+```
+
+---
+
 ### Flujo de la tabla de usuarios en frontend
 
 ```txt

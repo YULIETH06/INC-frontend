@@ -365,6 +365,12 @@ export const usePersonnelCandidateValidationDetail = ({
         handleCompetencyEvaluationSuitableChange:
             competencyEvaluation.handleCompetencyEvaluationSuitableChange,
 
+        handleAddEvidenceFile:
+            competencyEvaluation.handleAddEvidenceFile,
+
+        handleRemoveEvidenceFile:
+            competencyEvaluation.handleRemoveEvidenceFile,
+
         handleSaveCompetencyEvaluation:
             competencyEvaluation.handleSaveCompetencyEvaluation,
 

@@ -105,6 +105,8 @@ const PersonnelCandidateValidationSection = ({
         handleCompetencyResultChange,
         handleGeneralConceptChange,
         handleCompetencyEvaluationSuitableChange,
+        handleAddEvidenceFile,
+        handleRemoveEvidenceFile,
 
         handleSaveApplicationConcept,
         handleSavePositionValidation,
@@ -546,6 +548,12 @@ const PersonnelCandidateValidationSection = ({
                                 }
                                 onSuitableChange={
                                     handleCompetencyEvaluationSuitableChange
+                                }
+                                onAddEvidenceFile={
+                                    handleAddEvidenceFile
+                                }
+                                onRemoveEvidenceFile={
+                                    handleRemoveEvidenceFile
                                 }
                                 onSave={
                                     handleSaveCompetencyEvaluation

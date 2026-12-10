@@ -111,15 +111,24 @@ export const approvePersonnelCandidateTechnicalEvaluation = async (
     return response.data;
 };
 
-// Guarda la Fase 5.
+// Guarda la Fase 5 junto con los PDF de soporte de la fase.
 export const completePersonnelCandidateCompetencyEvaluation = async (
     candidateId: number,
-    data: CompletePersonnelCandidateCompetencyEvaluationData
+    data: CompletePersonnelCandidateCompetencyEvaluationData,
+    evidenceFiles: File[]
 ): Promise<PersonnelCandidateValidationActionResponse> => {
+    const formData = new FormData();
+
+    formData.append("data", JSON.stringify(data));
+
+    evidenceFiles.forEach((file) => {
+        formData.append("files", file);
+    });
+
     const response =
         await api.patch<PersonnelCandidateValidationActionResponse>(
             `/human-talent/candidate-validations/${candidateId}/competency-evaluation`,
-            data
+            formData
         );
 
     return response.data;

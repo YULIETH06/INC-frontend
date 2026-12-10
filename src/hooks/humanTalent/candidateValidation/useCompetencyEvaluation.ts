@@ -71,6 +71,7 @@ const initialCompetencyEvaluationForm:
     competencyValidations: [],
     generalConcept: "",
     isSuitable: null,
+    evidenceFiles: [],
 };
 
 // Errores iniciales de la Fase 5.
@@ -84,6 +85,7 @@ const initialCompetencyEvaluationErrors:
     competencyValidations: [],
     generalConcept: "",
     isSuitable: "",
+    evidenceFiles: "",
 };
 
 // Hook encargado de la Fase 5 - Evaluación de Competencias.
@@ -190,6 +192,8 @@ export const useCompetencyEvaluation = ({
             isSuitable:
                 competencyEvaluation?.isSuitable ??
                 null,
+
+            evidenceFiles: [],
         });
 
         setCompetencyEvaluationErrors({
@@ -209,6 +213,7 @@ export const useCompetencyEvaluation = ({
 
             generalConcept: "",
             isSuitable: "",
+            evidenceFiles: "",
         });
     }, [candidate]);
 
@@ -426,6 +431,53 @@ export const useCompetencyEvaluation = ({
         );
     };
 
+    // Agrega un PDF de soporte a la lista.
+    const handleAddEvidenceFile = (
+        file: File | null
+    ) => {
+        if (!file) {
+            return;
+        }
+
+        setCompetencyEvaluationForm(
+            (previous) => ({
+                ...previous,
+
+                evidenceFiles: [
+                    ...previous.evidenceFiles,
+                    file,
+                ],
+            })
+        );
+
+        setCompetencyEvaluationErrors(
+            (previous) => ({
+                ...previous,
+                evidenceFiles: "",
+            })
+        );
+    };
+
+    // Quita un PDF de soporte de la lista.
+    const handleRemoveEvidenceFile = (
+        index: number
+    ) => {
+        setCompetencyEvaluationForm(
+            (previous) => ({
+                ...previous,
+
+                evidenceFiles:
+                    previous.evidenceFiles.filter(
+                        (
+                            _file,
+                            fileIndex
+                        ) =>
+                            fileIndex !== index
+                    ),
+            })
+        );
+    };
+
     // Guarda la Fase 5 en una sola petición.
     const handleSaveCompetencyEvaluation =
         async () => {
@@ -491,7 +543,8 @@ export const useCompetencyEvaluation = ({
                 const response =
                     await completePersonnelCandidateCompetencyEvaluation(
                         candidate.id,
-                        data
+                        data,
+                        competencyEvaluationForm.evidenceFiles
                     );
 
                 await reloadCandidateDetail();
@@ -525,6 +578,7 @@ export const useCompetencyEvaluation = ({
 
                         generalConcept: "",
                         isSuitable: "",
+                        evidenceFiles: "",
                     };
 
                     // Errores que no corresponden a un campo específico.
@@ -540,6 +594,16 @@ export const useCompetencyEvaluation = ({
                                 "generalConcept"
                             ) {
                                 errors.generalConcept =
+                                    validationError.message;
+
+                                return;
+                            }
+
+                            if (
+                                path ===
+                                "evidenceFiles"
+                            ) {
+                                errors.evidenceFiles =
                                     validationError.message;
 
                                 return;
@@ -656,6 +720,8 @@ export const useCompetencyEvaluation = ({
         handleCompetencyResultChange,
         handleGeneralConceptChange,
         handleCompetencyEvaluationSuitableChange,
+        handleAddEvidenceFile,
+        handleRemoveEvidenceFile,
 
         handleSaveCompetencyEvaluation,
     };
